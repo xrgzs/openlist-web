@@ -39,7 +39,7 @@ export const MANAGE_SUBS: readonly string[] = [
 ]
 
 export type ManageRoute =
-  | { page: 'profile' | 'shares' | 'storages' | 'storage-new' | 'users' | 'metas' | 'indexes' | 'backup' | 'about' }
+  | { page: 'profile' | 'shares' | 'storages' | 'storage-new' | 'users' | 'metas' | 'indexes' | 'backup' | 'sync' | 'about' }
   | { page: 'storage-edit'; id: number }
   | { page: 'settings'; group: SettingGroupSlug }
 
@@ -52,6 +52,7 @@ const STATIC_MANAGE: Record<string, ManageRoute> = {
   metas: { page: 'metas' },
   indexes: { page: 'indexes' },
   backup: { page: 'backup' },
+  sync: { page: 'sync' },
   about: { page: 'about' },
 }
 
