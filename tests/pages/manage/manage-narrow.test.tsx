@@ -186,6 +186,7 @@ describe('ManagePage narrow-screen navigation', () => {
       ['/@manage/settings/traffic', '设置 · 流量与并发'],
       ['/@manage/indexes', '搜索索引'],
       ['/@manage/backup', '备份与恢复'],
+      ['/@manage/sync', '定时同步'],
       ['/@manage/about', '关于'],
     ])
 

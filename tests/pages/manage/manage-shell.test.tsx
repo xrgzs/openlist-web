@@ -84,6 +84,7 @@ describe('ManagePage shell & navigation', () => {
       '流量与并发',
       '搜索索引',
       '备份与恢复',
+      '定时同步',
       '关于',
     ])
     expect(r3.container.querySelector('.mg-sep')).not.toBeNull()
