@@ -1,6 +1,6 @@
 {
   "name": "doglist-web",
-  "version": "26.12.9",
+  "version": "26.12.10",
   "description": "DogList: a lightweight SolidJS frontend for an OpenList backend",
   "scripts": {
     "dev": "vite",
