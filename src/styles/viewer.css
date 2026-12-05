@@ -296,3 +296,18 @@
     display: none;
   }
 }
+
+/* The fork's universal previewer (@open-file-viewer/core): it draws its own toolbar and fills the stage. */
+.vw-ofv {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--canvas);
+}
+.vw-ofv-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
