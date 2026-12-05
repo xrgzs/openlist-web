@@ -256,7 +256,7 @@ export function Viewer(props: ViewerProps) {
                         <AliyunVideoView ctx={ctx} />
                       </Match>
                       <Match when={pick() !== null}>
-                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[pick()!]?.bridge} file={{ url: d.raw_url, name: d.name }} />
+                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[pick()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
                       </Match>
                       <Match when={kind() === 'image'}>
                         <ImageView ctx={ctx} />

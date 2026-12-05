@@ -278,6 +278,7 @@ export const zh = {
   'viewer.aliyun_hint': '请重试、切换清晰度或切换到内置预览',
   'viewer.preview_by': '预览方式',
   'viewer.preview_with': '用 {name} 预览',
+  'viewer.ext_https': '该预览服务要求文件地址是 https，请通过 https 访问本站后再试',
   'viewer.ext.onlyoffice': 'OnlyOffice',
   'viewer.ext.drawio': 'draw.io',
   'viewer.ext.excalidraw': 'Excalidraw',
