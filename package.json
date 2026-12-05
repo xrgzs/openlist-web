@@ -1,7 +1,7 @@
 {
-  "name": "openlist-web",
+  "name": "doglist-web",
   "version": "0.3.2",
-  "description": "A lightweight SolidJS frontend for OpenList",
+  "description": "DogList: a lightweight SolidJS frontend for an OpenList backend",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node build/check-dist.mjs",

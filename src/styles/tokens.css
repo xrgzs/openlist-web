@@ -1,13 +1,14 @@
-/* Design tokens (spec §6.1, §6.2). Light values are the spec's; dark values start from the spec and are tuned here. */
+/* Design tokens (spec §6.1, §6.2). Light values are the spec's; dark values start from the spec and are tuned here.
+   The fork (mod branch) swaps the OpenList blue for DogList teal; every value keeps the contrast rulings the tests check. */
 :root {
   color-scheme: light;
 
-  --blue: #057feb;
-  --blue-hover: #0470d1;
-  --blue-active: #0362b8;
-  --sel: #dcebfc;
-  --sel-text: #0b5cad;
-  --hover: #f0f6fd;
+  --blue: #0f766e; /* DogList teal */
+  --blue-hover: #115e59;
+  --blue-active: #134e4a;
+  --sel: #d9f2ee;
+  --sel-text: #0b4f49;
+  --hover: #eef8f6;
   --t1: #2b3542;
   --t2: #5e6a78;
   --t3: #8d98a5;
@@ -22,11 +23,11 @@
   --danger: #e5484d;
   --warn: #f29b16;
   --teal: #0f9f9a;
-  --brand-bar: #38bdf8; /* official OpenList logo (sky-400) */
-  --brand-arc: #99f6e4; /* official OpenList logo (teal-200) */
+  --brand-bar: #47b1a7; /* DogList mark (list card) */
+  --brand-arc: #f2f2f2; /* DogList mark (card lines) */
 
   /* Derived from the approved mockup (synology.html). */
-  --blue-fill: #057feb; /* filled blue under white text: primary button, badge, checked box */
+  --blue-fill: #0f766e; /* filled teal under white text: primary button, badge, checked box */
   --danger-fill: #e5484d; /* filled red under white text: the danger button */
   --danger-hover: #d63e43;
   --danger-active: #c3363b;
@@ -38,9 +39,9 @@
   --toast-bg: #2b3542; /* spec §6.4: dark slate, white text */
   --toast-link: #6fb4f7;
   --auth-bg: #eef2f6; /* behind the login card (spec §17.4) */
-  --avatar: #0470d1; /* the spec's --blue-hover in both themes: white initial 4.95:1 (the mockup's #5aa9f2 was 2.50:1) */
+  --avatar: #115e59; /* the fork's --blue-hover in both themes: white initial 7.58:1 */
   --panel-ring: none; /* the viewer's page-coloured panel stands out from the dark stage on its own in light */
-  --focus-glow: rgba(5, 127, 235, 0.15);
+  --focus-glow: rgba(15, 118, 110, 0.18);
   --scroll: #c9d1da;
   --scroll-hover: #a9b4c0;
   --shadow-menu: 0 4px 14px rgba(20, 30, 45, 0.14);
@@ -73,16 +74,16 @@
   --t2: #a7b2bf;
   --t3: #8a97a4; /* the spec's #7f8b98 fell below 4.5:1 on panels and rows */
   --off: #58636f;
-  --sel: #1d3a5c;
-  --sel-text: #8cc4ff;
-  --hover: #242f3c;
-  --blue: #3a9dfa;
+  --sel: #123a36;
+  --sel-text: #93e3d8;
+  --hover: #1e2f2c;
+  --blue: #5ec9bd;
   --danger: #f26d71; /* text and outlines; the spec's red is 3.5:1 on dark surfaces */
   --teal: #2fbfb8;
   --ok: #3cc47a;
-  /* Fills keep the light theme's colours so white text stays readable (white on #3a9dfa is 2.8:1); hover and press
+  /* Fills keep the light theme's colours so white text stays readable (white on #5ec9bd is 2.0:1); hover and press
      darken them as in the light theme, never lighten (a lighter fill would read worse). */
-  --blue-fill: #057feb;
+  --blue-fill: #0f766e;
 
   --ctl: #20262f;
   --ctl-line: #5a6673;
@@ -92,7 +93,7 @@
   --toast-bg: #364352; /* lighter than the page, so the toast stands off it */
   --toast-link: #8cc4ff;
   --auth-bg: #161b22;
-  --focus-glow: rgba(58, 157, 250, 0.25);
+  --focus-glow: rgba(94, 201, 189, 0.25);
   --scroll: #424c58;
   --scroll-hover: #566270;
   --shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.4);
@@ -103,7 +104,7 @@
 
 @supports (color: oklch(0% 0 0)) {
   :root {
-    --brand-bar: oklch(74.6% 0.16 232.661);
-    --brand-arc: oklch(91% 0.096 180.426);
+    --brand-bar: oklch(70% 0.085 178);
+    --brand-arc: oklch(96% 0 0);
   }
 }

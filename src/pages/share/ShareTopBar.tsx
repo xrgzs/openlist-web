@@ -15,7 +15,7 @@ export function ShareTopBar(props: { title: string }) {
     <header class="topbar shp-top">
       <a class="topbar-logo shp-home" href={hrefFor(appConfig.basePath, '/')} onClick={goHome}>
         <BrandLogo />
-        <span>{setting('site_title') || 'OpenList'}</span>
+        <span>{setting('site_title') || 'DogList'}</span>
       </a>
       <span class="shp-sep" aria-hidden="true">/</span>
       <span class="shp-title" title={props.title}>{props.title}</span>

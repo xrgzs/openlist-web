@@ -25,7 +25,7 @@ export function TopBar(props: { items: TopBarItem[]; active: TopBarItem['id'] | 
     <header class="topbar">
       <div class="topbar-logo">
         <BrandLogo />
-        <span>{setting('site_title') || 'OpenList'}</span>
+        <span>{setting('site_title') || 'DogList'}</span>
       </div>
       <nav class="topbar-nav">
         <For each={props.items}>

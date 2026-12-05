@@ -75,7 +75,7 @@ export const zh = {
   'login.otp_required': '请输入两步验证码',
   'login.passkey_unsupported': '当前浏览器不支持通行密钥',
   'login.passkey_failed': '通行密钥登录失败',
-  'init.title': '初始化 OpenList',
+  'init.title': '初始化 DogList',
   'init.site_title': '站点标题',
   'init.admin_username': '管理员用户名',
   'init.password': '密码',

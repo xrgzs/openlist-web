@@ -77,6 +77,6 @@ export async function collect(
 
 /** Default archive filename: single item's name, otherwise current folder's name, otherwise `fallback`. */
 export function zipNameFor(dir: string, objs: readonly Obj[], fallback: string): string {
-  const base = objs.length === 1 ? objs[0]!.name : basename(dir) || fallback || 'OpenList'
+  const base = objs.length === 1 ? objs[0]!.name : basename(dir) || fallback || 'DogList'
   return `${base}.zip`
 }

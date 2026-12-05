@@ -135,7 +135,7 @@ export function packageDownload(o: { dir: string; objs: readonly Obj[]; source: 
     }
 
     async function startZip(plan: PackPlan): Promise<void> {
-      const name = zipNameFor(o.dir, o.objs, setting('site_title') || 'OpenList')
+      const name = zipNameFor(o.dir, o.objs, setting('site_title') || 'DogList')
       let target: FileSystemWritableFileStream | null
       try {
         target = await pickZipTarget(name)

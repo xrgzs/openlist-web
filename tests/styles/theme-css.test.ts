@@ -50,9 +50,9 @@ describe('dark theme contrast (spec §6.1 starting values, tuned)', () => {
       }
   })
 
-  it('the light theme keeps the spec values', () => {
+  it('the light theme keeps the fork values (DogList teal on the spec neutrals)', () => {
     expect([light.blue, light['blue-fill'], light.danger, light['danger-fill'], light['toast-bg'], light['info-bg']]).toEqual([
-      '#057feb', '#057feb', '#e5484d', '#e5484d', '#2b3542', '#eaf4fe',
+      '#0f766e', '#0f766e', '#e5484d', '#e5484d', '#2b3542', '#eaf4fe',
     ])
   })
 
