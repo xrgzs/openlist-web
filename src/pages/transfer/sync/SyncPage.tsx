@@ -10,14 +10,14 @@ import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { InfoBar, Spinner, StatusDot } from '~/ui/Feedback'
 import { toast } from '~/ui/Toast'
-import { tm, tmAny } from '../i18n'
+import { tm, tmAny } from '~/pages/manage/i18n'
 import { cronJobDialog } from './CronJobDialog'
 
 const POLL_MS = 5000
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : '—')
 
-/** `/@manage/sync`: the scheduled sync jobs and the tasks they have started. */
+/** `/@transfer/sync`: the scheduled sync jobs and the tasks they have started (a transfer of its own, as in the old frontend). */
 export default function SyncPage() {
   const [jobs, setJobs] = createSignal<CronJob[]>([])
   const [types, setTypes] = createSignal<CronJobType[]>([])

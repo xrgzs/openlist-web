@@ -48,6 +48,8 @@ const STATUS_KEY: Record<ToolStatus, DictKey> = {
 export interface TransferSideProps {
   active: Category
   onDownloaders?: boolean
+  /** `/@transfer/sync`: the scheduled jobs page, which is no task category but lives here. */
+  onSync?: boolean
   ready?: ReadonlySet<string>
   values?: Record<string, string>
 }
@@ -72,9 +74,9 @@ export function TransferSide(props: TransferSideProps) {
         {(c) => (
           <a
             class="ti"
-            classList={{ on: !props.onDownloaders && props.active === c.id }}
+            classList={{ on: !props.onDownloaders && !props.onSync && props.active === c.id }}
             href={hrefFor(appConfig.basePath, c.href)}
-            aria-current={!props.onDownloaders && props.active === c.id ? 'page' : undefined}
+            aria-current={!props.onDownloaders && !props.onSync && props.active === c.id ? 'page' : undefined}
             onClick={(e) => onClick(e, c.href)}
           >
             <Icon name={c.icon} size={14} />
@@ -87,6 +89,19 @@ export function TransferSide(props: TransferSideProps) {
       </For>
 
       <Show when={isAdmin()}>
+        <div class="tr-sh">
+          <span>{t('transfer.admin')}</span>
+        </div>
+        <a
+          class="ti"
+          classList={{ on: !!props.onSync }}
+          href={hrefFor(appConfig.basePath, '/@transfer/sync')}
+          aria-current={props.onSync ? 'page' : undefined}
+          onClick={(e) => onClick(e, '/@transfer/sync')}
+        >
+          <Icon name="refresh" size={14} />
+          <span class="tn">{t('transfer.sync')}</span>
+        </a>
         <div class="tr-sh tr-sh-dl">
           <span>{t('dl.section')}</span>
           <span class="tr-admin-tag">{t('dl.admin_tag')}</span>
@@ -123,14 +138,18 @@ export function TransferSide(props: TransferSideProps) {
 }
 
 /** Phone top category selector replacing TransferSide below 768px (spec §15). */
-export function TransferCatSelect(props: { active: Category; onDownloaders?: boolean }) {
+export function TransferCatSelect(props: { active: Category; onDownloaders?: boolean; onSync?: boolean }) {
   const options = createMemo(() => {
     const base = CATS.map((c) => ({ value: c.href, label: t(c.label) }))
-    if (isAdmin()) base.push({ value: '/@transfer/downloaders', label: t('dl.title') })
+    if (isAdmin()) base.push({ value: '/@transfer/sync', label: t('transfer.sync') }, { value: '/@transfer/downloaders', label: t('dl.title') })
     return base
   })
   const value = () =>
-    props.onDownloaders ? '/@transfer/downloaders' : (CATS.find((c) => c.id === props.active)?.href ?? '/@transfer')
+    props.onSync
+      ? '/@transfer/sync'
+      : props.onDownloaders
+        ? '/@transfer/downloaders'
+        : (CATS.find((c) => c.id === props.active)?.href ?? '/@transfer')
   return (
     <div class="tr-cat-bar">
       <Select aria-label={t('transfer.category')} value={value()} options={options()} onChange={(href) => navigate(href)} />

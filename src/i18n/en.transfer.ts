@@ -25,6 +25,8 @@ export const enTransfer: Record<keyof typeof zhTransfer, string> = {
   'task.copy_error': 'Copy error',
   'transfer.selected_n': '{n} {n|task|tasks} selected',
   'transfer.tasks': 'Tasks',
+  'transfer.admin': 'Manage',
+  'transfer.sync': 'Scheduled sync',
   'transfer.category': 'Category',
   'transfer.cat_all': 'All',
   'transfer.cat_offline': 'Offline downloads',

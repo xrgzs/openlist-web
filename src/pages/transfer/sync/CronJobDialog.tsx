@@ -6,8 +6,8 @@ import { Dialog, openModal } from '~/ui/Dialog'
 import { InfoBar } from '~/ui/Feedback'
 import { Select, Switch, TextInput } from '~/ui/Field'
 import { toast } from '~/ui/Toast'
-import { tm, tmAny, type ManageKey } from '../i18n'
-import { pickServerFolder } from '../path'
+import { tm, tmAny, type ManageKey } from '~/pages/manage/i18n'
+import { pickServerFolder } from '~/pages/manage/path'
 import { CRON_PRESETS, normalizeSpec, specsProblem, type CronProblem } from './cron'
 
 const PROBLEM_KEY: Record<CronProblem, ManageKey> = {

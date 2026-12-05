@@ -32,7 +32,6 @@ export function activeHref(r: ManageRoute): string {
     case 'settings': return `/@manage/settings/${r.group}`
     case 'indexes': return '/@manage/indexes'
     case 'backup': return '/@manage/backup'
-    case 'sync': return '/@manage/sync'
     case 'about': return '/@manage/about'
   }
 }
@@ -99,7 +98,6 @@ export function ManageSide(props: { route: ManageRoute; sub: string }) {
         </For>
         <SideLink href="/@manage/indexes" active={active()} sub={props.sub} icon="search" label={tm('manage.indexes')} />
         <SideLink href="/@manage/backup" active={active()} sub={props.sub} icon="archive" label={tm('manage.backup')} />
-        <SideLink href="/@manage/sync" active={active()} sub={props.sub} icon="refresh" label={tm('manage.sync')} />
       </Show>
 
       <SideLink href="/@manage/about" active={active()} sub={props.sub} icon="info" label={tm('manage.about')} />
@@ -143,7 +141,6 @@ export function ManageNavSelect(props: { route: ManageRoute; sub: string }) {
       out.push(
         { value: '/@manage/indexes', label: tm('manage.indexes') },
         { value: '/@manage/backup', label: tm('manage.backup') },
-        { value: '/@manage/sync', label: tm('manage.sync') },
       )
     }
     out.push({ value: '/@manage/about', label: tm('manage.about') })

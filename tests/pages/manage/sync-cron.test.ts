@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CRON_PRESETS, normalizeSpec, specProblem, specsProblem } from '~/pages/manage/sync/cron'
+import { CRON_PRESETS, normalizeSpec, specProblem, specsProblem } from '~/pages/transfer/sync/cron'
 
 describe('cron specs', () => {
   it('normalizes the way the server parses', () => {

@@ -25,7 +25,7 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import { setLocale } from '~/i18n'
-import SyncPage from '~/pages/manage/sync/SyncPage'
+import SyncPage from '~/pages/transfer/sync/SyncPage'
 import { ensureManageDict } from '~/pages/manage/i18n'
 
 const ok = (data: unknown) => Promise.resolve({ code: 200, message: 'success', data })
