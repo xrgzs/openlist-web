@@ -13,7 +13,7 @@ vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), me: () 
 
 import { fetchBytes, HttpError, type ViewCtx } from '~/pages/viewer/context'
 import { ImageView } from '~/pages/viewer/ImageView'
-import { PDF_WAIT_MS, PdfView } from '~/pages/viewer/PdfView'
+import { PdfView } from '~/pages/viewer/PdfView'
 import { TextView } from '~/pages/viewer/TextView'
 import { setStoredPassword } from '~/state/files'
 
@@ -167,102 +167,105 @@ describe('TextView', () => {
   })
 })
 
+const pdf = vi.hoisted(() => ({ mountPdf: vi.fn() }))
+vi.mock('~/pages/viewer/embedpdf', () => pdf)
+
 describe('PdfView', () => {
-  it('shows the bytes as a PDF and gives the object URL back when it closes', async () => {
+  const blobs = () => {
+    const had = { create: URL.createObjectURL, revoke: URL.revokeObjectURL } // jsdom has neither
     const create = vi.fn((_: Blob) => 'blob:pdf')
     const revoke = vi.fn()
-    const had = { create: URL.createObjectURL, revoke: URL.revokeObjectURL } // jsdom has neither
     URL.createObjectURL = create
     URL.revokeObjectURL = revoke
+    return { had, create, revoke, back: () => Object.assign(URL, { createObjectURL: had.create, revokeObjectURL: had.revoke }) }
+  }
+
+  beforeEach(() => {
+    pdf.mountPdf.mockReset()
+    pdf.mountPdf.mockResolvedValue({ destroy: vi.fn() })
+  })
+
+  it('hands the bytes to the CDN viewer as a PDF, and destroys it with the frame', async () => {
+    const b = blobs()
     try {
       const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => bytes('%PDF') })
       const { unmount } = render(() => <PdfView ctx={ctx} />)
-      await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe('blob:pdf'))
-      expect(create.mock.calls[0]![0].type).toBe('application/pdf')
+      await waitFor(() => expect(pdf.mountPdf).toHaveBeenCalled())
+      expect(pdf.mountPdf.mock.calls[0]![1]).toBe('blob:pdf')
+      expect(b.create.mock.calls[0]![0].type).toBe('application/pdf')
+      const made = await pdf.mountPdf.mock.results[0]!.value
       unmount()
-      expect(revoke).toHaveBeenCalledWith('blob:pdf')
+      expect(made.destroy).toHaveBeenCalled()
+      expect(b.revoke).toHaveBeenCalledWith('blob:pdf')
     } finally {
-      URL.createObjectURL = had.create
-      URL.revokeObjectURL = had.revoke
+      b.back()
     }
   })
 
   it('makes no object URL for bytes that arrive after it closed', async () => {
-    const create = vi.fn((_: Blob) => 'blob:late')
-    const had = URL.createObjectURL
-    URL.createObjectURL = create
+    const b = blobs()
     try {
-      let arrive!: (b: ArrayBuffer) => void
+      let arrive!: (v: ArrayBuffer) => void
       const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: () => new Promise((r) => (arrive = r)) })
       const { unmount } = render(() => <PdfView ctx={ctx} />)
       unmount()
       arrive(bytes('%PDF'))
       await Promise.resolve()
-      expect(create).not.toHaveBeenCalled()
+      expect(b.create).not.toHaveBeenCalled()
+      expect(pdf.mountPdf).not.toHaveBeenCalled()
     } finally {
-      URL.createObjectURL = had
+      b.back()
     }
   })
 
   it('offers a retry, not the storage link, when /p fails for another reason than a refusal', async () => {
-    const create = vi.fn((_: Blob) => 'blob:pdf')
-    const had = URL.createObjectURL
-    URL.createObjectURL = create
+    const b = blobs()
     try {
       let fail: Error | null = new HttpError(502)
       const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => (fail ? Promise.reject(fail) : bytes('%PDF')) })
       render(() => <PdfView ctx={ctx} />)
       expect(await screen.findByText('无法读取文件内容')).toBeTruthy()
-      expect(document.querySelector('iframe')).toBeNull() // the storage link would download the file on this backend
+      expect(pdf.mountPdf).not.toHaveBeenCalled()
       fail = null
       fireEvent.click(screen.getByRole('button', { name: '重试' }))
-      await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe('blob:pdf'))
+      await waitFor(() => expect(pdf.mountPdf).toHaveBeenCalled())
       cleanup()
+      pdf.mountPdf.mockClear()
       const dropped = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new TypeError('Failed to fetch')) })
       render(() => <PdfView ctx={dropped.ctx} />)
       expect(await screen.findByText('无法读取文件内容')).toBeTruthy()
-      expect(document.querySelector('iframe')).toBeNull()
+      expect(pdf.mountPdf).not.toHaveBeenCalled()
     } finally {
-      URL.createObjectURL = had
+      b.back()
     }
   })
 
-  it('falls back to the storage link when /p refuses, and offers a download when nothing shows within 8 seconds', async () => {
-    vi.useFakeTimers()
-    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
-    render(() => <PdfView ctx={ctx} />)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('http://h/d/b.pdf')
-    await vi.advanceTimersByTimeAsync(PDF_WAIT_MS)
-    expect(screen.getByText('该存储不支持在线预览 PDF')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '下载' }))
-    expect(ctx.download).toHaveBeenCalled()
-  })
-
-  it('frames only a web page from the storage: any other kind of link offers the download at once (F30)', async () => {
-    vi.useFakeTimers()
-    for (const raw of ['javascript:parent.alert(document.domain)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<b>x</b>']) {
+  it('gives the viewer the storage link when /p refuses, and only a web page (F30)', async () => {
+    const bad = ['javascript:parent.alert(document.domain)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<b>x</b>']
+    for (const raw of bad) {
       const { ctx } = ctxOf({ path: '/a/b.pdf', data: { ...data('b.pdf'), raw_url: raw }, read: async () => Promise.reject(new HttpError(403)) })
       const { unmount } = render(() => <PdfView ctx={ctx} />)
-      await vi.advanceTimersByTimeAsync(10)
-      expect(document.querySelector('iframe')).toBeNull()
-      expect(screen.getByText('该存储不支持在线预览 PDF')).toBeTruthy()
+      expect(await screen.findByText('该存储不支持在线预览 PDF')).toBeTruthy()
+      expect(pdf.mountPdf).not.toHaveBeenCalled()
       unmount()
     }
     const { ctx } = ctxOf({ path: '/a/b.pdf', data: { ...data('b.pdf'), raw_url: '/d/a/b.pdf?sign=sg' }, read: async () => Promise.reject(new HttpError(403)) })
     render(() => <PdfView ctx={ctx} />)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('/d/a/b.pdf?sign=sg') // same site, relative: framed
+    await waitFor(() => expect(pdf.mountPdf).toHaveBeenCalled())
+    expect(pdf.mountPdf.mock.calls[0]![1]).toBe('/d/a/b.pdf?sign=sg')
   })
 
-  it('keeps the storage link once it has loaded', async () => {
-    vi.useFakeTimers()
-    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
-    render(() => <PdfView ctx={ctx} />)
-    await vi.advanceTimersByTimeAsync(10)
-    fireEvent.load(document.querySelector('iframe')!)
-    await vi.advanceTimersByTimeAsync(PDF_WAIT_MS)
-    expect(screen.queryByText('该存储不支持在线预览 PDF')).toBeNull()
-    expect(document.querySelector('iframe')).toBeTruthy()
+  it('says so, with a download, when the CDN viewer cannot load', async () => {
+    const b = blobs()
+    try {
+      pdf.mountPdf.mockRejectedValue(new Error('embedpdf'))
+      const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => bytes('%PDF') })
+      render(() => <PdfView ctx={ctx} />)
+      expect(await screen.findByText('PDF 阅读器加载失败，可以下载后用本地软件打开')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: '下载' }))
+      expect(ctx.download).toHaveBeenCalled()
+    } finally {
+      b.back()
+    }
   })
 })

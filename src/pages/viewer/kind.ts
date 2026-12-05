@@ -3,7 +3,7 @@ import { TEXT_EXTS } from '~/lib/filetype'
 import { fillUrlTemplate } from '~/lib/links'
 import { extname } from '~/lib/path'
 
-export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'iframe' | 'none'
+export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'url' | 'iframe' | 'none'
 
 /** One page that can show a file: a name and its URL template, from the `iframe_previews` setting or a built-in service. */
 export interface IframePreview {
@@ -51,7 +51,7 @@ export function parseIframePreviews(json: string, filename: string): IframePrevi
   return out
 }
 
-/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, text and code; `.html` is text, never rendered. */
+/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, `.url` shortcuts, text and code; `.html` is text, never rendered. */
 export function viewKindOf(o: Pick<Obj, 'name' | 'type'>, iframes: readonly IframePreview[]): ViewKind {
   if (o.type === 5) return 'image'
   if (o.type === 2) return 'video'
@@ -59,6 +59,7 @@ export function viewKindOf(o: Pick<Obj, 'name' | 'type'>, iframes: readonly Ifra
   const ext = extname(o.name)
   if (ext === 'md' || ext === 'markdown') return 'markdown'
   if (ext === 'pdf') return 'pdf'
+  if (ext === 'url') return 'url' // a Windows internet shortcut: the old frontend showed its target, not the INI
   if (o.type === 4 || TEXT_EXTS.has(ext)) return 'text'
   return iframes.length ? 'iframe' : 'none'
 }

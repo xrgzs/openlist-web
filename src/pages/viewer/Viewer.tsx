@@ -31,12 +31,13 @@ const AliyunVideoView = lazy(() => import('./AliyunVideoView').then((m) => ({ de
 const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
-const OpenFileViewer = lazy(() => import('./OpenFileViewer').then((m) => ({ default: m.OpenFileViewer })))
+const FlyfishViewer = lazy(() => import('./FlyfishViewer').then((m) => ({ default: m.FlyfishViewer })))
+const UrlView = lazy(() => import('./UrlView').then((m) => ({ default: m.UrlView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
 const BUILTIN = '-1'
 const ALIYUN = '-2'
-/** The fork's catch-all browser viewer (@open-file-viewer/core), offered for every file. */
+/** The fork's catch-all browser viewer (flyfish-file-viewer), offered for every file. */
 const OFV = '-3'
 
 export interface ViewerProps {
@@ -291,7 +292,7 @@ export function Viewer(props: ViewerProps) {
                         <AliyunVideoView ctx={ctx} />
                       </Match>
                       <Match when={pick() === OFV}>
-                        <OpenFileViewer ctx={ctx} />
+                        <FlyfishViewer ctx={ctx} />
                       </Match>
                       <Match when={frameIndex() !== null}>
                         <IframeView src={frameSrc()} title={d.name} bridge={previews()[frameIndex()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!previews()[frameIndex()!]?.clientFetch && !!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
@@ -313,6 +314,9 @@ export function Viewer(props: ViewerProps) {
                       </Match>
                       <Match when={kind() === 'pdf'}>
                         <PdfView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'url'}>
+                        <UrlView ctx={ctx} />
                       </Match>
                     </Switch>
                   </Suspense>
