@@ -11,6 +11,8 @@ export interface IframePreview {
   template: string
   /** The page must be told what to open (see IframeView). */
   bridge?: 'onlyoffice'
+  /** The page fetches the file link itself in the browser, so an http link on an https page is blocked. */
+  clientFetch?: boolean
 }
 
 const REGEX_KEY = /^\/(.*)\/([a-z]*)$/

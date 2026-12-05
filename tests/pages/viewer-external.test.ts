@@ -7,7 +7,7 @@ import { zh } from '~/i18n/zh-CN'
 const RAW = 'http://h/d/a.docx?token=abc&x=1'
 const NAME = '报表 2024.docx'
 
-/** What Viewer does: the services' pages, then the `iframe_previews` ones. */
+/** A file's pages as Viewer builds them when the admin configured none (the services are the fallback). */
 const previewsFor = (name: string, raw = RAW): IframePreview[] =>
   externalPreviews(name).map((s) => ({ name: s.label, template: s.url(raw, name), bridge: s.bridge }))
 
