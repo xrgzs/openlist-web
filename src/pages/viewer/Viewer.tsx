@@ -16,7 +16,8 @@ import { Icon } from '~/ui/Icon'
 import { openMenuFrom, openSheet, type MenuItem } from '~/ui/Menu'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
-import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
+import { externalPreviews } from './external'
+import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf, type IframePreview } from './kind'
 import { beyond, stepBeyond, unloaded } from './paging'
 import { Failed, hintFor, InfoLine, ToolButton, Wait } from './parts'
 import { buildViewCtx, fileSource, type ViewerSource } from './source'
@@ -76,7 +77,17 @@ export function Viewer(props: ViewerProps) {
   )
 
   const iframes = createMemo(() => (data() ? parseIframePreviews(setting('iframe_previews'), data()!.name) : []))
-  const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, iframes()), !!props.edit) : null))
+  // A page the admin configured (`iframe_previews`) is what they want for that extension; the fork's own services are
+  // the fallback, so a .docx nothing else can show opens in OnlyOffice instead of "no preview".
+  const previews = createMemo<IframePreview[]>(() => {
+    const d = data()
+    if (!d) return []
+    if (iframes().length) return iframes()
+    return externalPreviews(d.name).map((s) => ({
+      name: t(s.label), template: s.url(d.raw_url, d.name), bridge: s.bridge, clientFetch: true,
+    }))
+  })
+  const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, previews()), !!props.edit) : null))
   const aliyun = () => kind() === 'video' && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
   const [choice, setChoice] = createSignal<{ d: FsGetData; i: number | null } | null>(null)
   const pick = () => {
@@ -85,7 +96,7 @@ export function Viewer(props: ViewerProps) {
   }
   const frameSrc = () => {
     const d = data()
-    const f = pick() === null ? undefined : iframes()[pick()!]
+    const f = pick() === null ? undefined : previews()[pick()!]
     return d && f ? frameUrl(f.template, { url: d.raw_url, durl: src().link(props.path, d), name: d.name }) : null
   }
 
@@ -170,7 +181,7 @@ export function Viewer(props: ViewerProps) {
     playNext = ''
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
-      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn), iframes: iframes(),
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn), iframes: previews(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
   }
@@ -204,7 +215,7 @@ export function Viewer(props: ViewerProps) {
   const selectOpts = () => [
     ...(aliyun() ? [{ value: String(ALIYUN), label: t('viewer.aliyun') }] : []),
     ...(kind() === 'iframe' ? [] : [{ value: BUILTIN, label: t('viewer.builtin') }]),
-    ...iframes().map((f, i) => ({ value: String(i), label: t('viewer.preview_with', { name: f.name }) })),
+    ...previews().map((f, i) => ({ value: String(i), label: t('viewer.preview_with', { name: f.name }) })),
   ]
 
   return (
@@ -246,7 +257,7 @@ export function Viewer(props: ViewerProps) {
                         <AliyunVideoView ctx={ctx} />
                       </Match>
                       <Match when={pick() !== null}>
-                        <IframeView src={frameSrc()} title={d.name} />
+                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[pick()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!previews()[pick()!]?.clientFetch && !!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
                       </Match>
                       <Match when={kind() === 'image'}>
                         <ImageView ctx={ctx} />

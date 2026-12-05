@@ -5,10 +5,14 @@ import { extname } from '~/lib/path'
 
 export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'iframe' | 'none'
 
-/** One entry of the `iframe_previews` setting that applies to a file: a name and its URL template. */
+/** One page that can show a file: a name and its URL template, from the `iframe_previews` setting or a built-in service. */
 export interface IframePreview {
   name: string
   template: string
+  /** The page must be told what to open (see IframeView). */
+  bridge?: 'onlyoffice'
+  /** The page fetches the file link itself in the browser, so an http link on an https page is blocked. */
+  clientFetch?: boolean
 }
 
 const REGEX_KEY = /^\/(.*)\/([a-z]*)$/
