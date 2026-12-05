@@ -77,14 +77,15 @@ export function Viewer(props: ViewerProps) {
   )
 
   const iframes = createMemo(() => (data() ? parseIframePreviews(setting('iframe_previews'), data()!.name) : []))
-  // The fork's own services come first: a document no built-in view can show opens in OnlyOffice.
+  // A page the admin configured (`iframe_previews`) is what they want for that extension; the fork's own services are
+  // the fallback, so a .docx nothing else can show opens in OnlyOffice instead of "no preview".
   const previews = createMemo<IframePreview[]>(() => {
     const d = data()
     if (!d) return []
-    return [
-      ...externalPreviews(d.name).map((s) => ({ name: t(s.label), template: s.url(d.raw_url, d.name), bridge: s.bridge })),
-      ...iframes(),
-    ]
+    if (iframes().length) return iframes()
+    return externalPreviews(d.name).map((s) => ({
+      name: t(s.label), template: s.url(d.raw_url, d.name), bridge: s.bridge, clientFetch: true,
+    }))
   })
   const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, previews()), !!props.edit) : null))
   const aliyun = () => kind() === 'video' && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
@@ -256,7 +257,7 @@ export function Viewer(props: ViewerProps) {
                         <AliyunVideoView ctx={ctx} />
                       </Match>
                       <Match when={pick() !== null}>
-                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[pick()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
+                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[pick()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!previews()[pick()!]?.clientFetch && !!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
                       </Match>
                       <Match when={kind() === 'image'}>
                         <ImageView ctx={ctx} />
