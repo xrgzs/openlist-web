@@ -30,6 +30,7 @@ import {
   ensureDriversDict,
   parseDriverAlert,
 } from './driverLabels'
+import { openStorageExport, openStorageImport, storageExportJSON } from './StorageTransfer'
 
 let pendingCreateError: { id: number; message: string; who: string } | null = null
 onAccountReset(() => {
@@ -237,6 +238,46 @@ export default function StorageFormPage(props: { id?: number }) {
     }
   }
 
+  /** Exports the form as JSON, so the same storage can be pasted into another instance (or driver). */
+  async function onExport(): Promise<void> {
+    const curInfo = info()
+    const curCommon = common()
+    if (!curInfo || !curCommon) return
+    const json = storageExportJSON({
+      driver: driver(),
+      common: serializeStorage(curCommon, addition(), curInfo) as unknown as Record<string, unknown>,
+      addition: addition(),
+    })
+    await openStorageExport({ json })
+  }
+
+  /** Fills the form from an exported JSON; the driver is switched first when adding a new storage. */
+  async function onImport(): Promise<void> {
+    const payload = await openStorageImport()
+    if (!payload) return
+    if (!isEdit() && payload.driver && payload.driver !== driver() && drivers().includes(payload.driver)) {
+      await selectDriver(payload.driver)
+    }
+    const curInfo = info()
+    const curCommon = common()
+    if (!curInfo || !curCommon) return
+    const commonNames = new Set(curInfo.common.map((it) => it.name))
+    const patch: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(payload.common)) {
+      if (commonNames.has(k)) patch[k] = v
+    }
+    setCommon({ ...curCommon, ...patch } as Storage)
+    const driverNames = new Set(curInfo.additional.map((it) => it.name))
+    const nextAdd: Record<string, unknown> = { ...addition() }
+    for (const [k, v] of Object.entries(payload.addition)) {
+      if (driverNames.has(k)) nextAdd[k] = v
+    }
+    setAddition(nextAdd)
+    setDirty(true)
+    setFieldErrors({})
+    toast.success(tm('storages.imported'))
+  }
+
   return (
     <form class="mg-sform" onSubmit={(e) => void onSubmit(e)} novalidate>
       <div class="mg-head">
@@ -318,6 +359,12 @@ export default function StorageFormPage(props: { id?: number }) {
           <div class="mg-sticky-bar">
             <Button type="submit" variant="primary" disabled={saving()}>
               {isEdit() ? tm('mg.save') : tm('storages.create_btn')}
+            </Button>
+            <Button icon="copy" onClick={() => void onExport()}>
+              {tm('storages.export')}
+            </Button>
+            <Button icon="download" onClick={() => void onImport()}>
+              {tm('storages.import')}
             </Button>
             <Button onClick={() => void goBack()}>{tm('storages.back')}</Button>
           </div>

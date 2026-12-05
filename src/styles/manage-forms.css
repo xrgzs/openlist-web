@@ -133,6 +133,7 @@
   padding: 12px 0; margin-top: 4px;
   background: var(--canvas); border-top: 1px solid var(--line2);
 }
+.mg-transfer-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 /* Global API token card & S3 buckets editor (Task 36, spec §13.5). */
 .mg-tok-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
