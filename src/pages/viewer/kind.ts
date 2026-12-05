@@ -104,3 +104,41 @@ export function nextOfType(objs: readonly Obj[], current: string, type: number):
   const i = objs.findIndex((o) => o.name === current)
   return i < 0 ? null : (objs.slice(i + 1).find((o) => !o.is_dir && o.type === type) ?? null)
 }
+
+/** One entry of the `external_previews` setting: a page to hand the file to, opened in a new tab. */
+export interface ExternalPreview {
+  name: string
+  href: string
+}
+
+/**
+ * The `external_previews` setting, in the same shape as `iframe_previews`
+ * (`{"doc,docx": {"Microsoft": "https://…$durl"}}`, keys being extensions or `/regex/flags`): the pages that get
+ * opened in a new tab with `filename` instead of being framed. Only http(s) targets are handed out — a `javascript:`
+ * or `data:` entry in the setting would otherwise run as this site.
+ */
+export function parseExternalPreviews(
+  json: string,
+  filename: string,
+  v: { url: string; durl: string; name: string },
+): ExternalPreview[] {
+  let rec: unknown
+  try {
+    rec = JSON.parse(json)
+  } catch {
+    return []
+  }
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return []
+  const ext = extname(filename)
+  const out: ExternalPreview[] = []
+  for (const [key, group] of Object.entries(rec)) {
+    if (!group || typeof group !== 'object' || !keyMatches(key, ext)) continue
+    for (const [name, template] of Object.entries(group)) {
+      if (typeof template !== 'string' || !template) continue
+      const src = fillUrlTemplate(template, v)
+      if (!webPage(src)) continue
+      out.push({ name, href: new URL(src, location.href).href })
+    }
+  }
+  return out
+}
