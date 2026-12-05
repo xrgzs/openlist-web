@@ -26,7 +26,7 @@ export const enTransfer: Record<keyof typeof zhTransfer, string> = {
   'transfer.selected_n': '{n} {n|task|tasks} selected',
   'transfer.tasks': 'Tasks',
   'transfer.admin': 'Manage',
-  'transfer.sync': 'Scheduled sync',
+  'transfer.sync': 'Scheduled tasks',
   'transfer.category': 'Category',
   'transfer.cat_all': 'All',
   'transfer.cat_offline': 'Offline downloads',

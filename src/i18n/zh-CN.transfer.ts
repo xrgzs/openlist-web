@@ -24,7 +24,7 @@ export const zhTransfer = {
   'transfer.selected_n': '已选择 {n} 个任务',
   'transfer.tasks': '任务',
   'transfer.admin': '管理',
-  'transfer.sync': '定时同步',
+  'transfer.sync': '定时任务',
   'transfer.category': '分类',
   'transfer.cat_all': '全部',
   'transfer.cat_offline': '离线下载',

@@ -8,7 +8,7 @@ import { Select, Switch, TextInput } from '~/ui/Field'
 import { toast } from '~/ui/Toast'
 import { tm, tmAny, type ManageKey } from '~/pages/manage/i18n'
 import { pickServerFolder } from '~/pages/manage/path'
-import { CRON_PRESETS, normalizeSpec, specsProblem, type CronProblem } from './cron'
+import { cronToRow, defaultSpecRow, formatRunTime, nextRunTimes, normalizeSpec, rowToCron, specsProblem, type CronProblem, type SpecRow, type SpecRowKind } from './cron'
 
 const PROBLEM_KEY: Record<CronProblem, ManageKey> = {
   empty: 'sync.cron_empty',
@@ -17,12 +17,21 @@ const PROBLEM_KEY: Record<CronProblem, ManageKey> = {
   range: 'sync.cron_range',
 }
 
-const PRESET_KEY: Record<(typeof CRON_PRESETS)[number]['id'], ManageKey> = {
-  hourly: 'sync.cron_preset_hourly',
-  daily: 'sync.cron_preset_daily',
-  weekly: 'sync.cron_preset_weekly',
-  monthly: 'sync.cron_preset_monthly',
+const KIND_KEY: Record<SpecRowKind, ManageKey> = {
+  monthly: 'sync.kind_monthly',
+  weekly: 'sync.kind_weekly',
+  daily: 'sync.kind_daily',
+  everyNHours: 'sync.kind_hours',
+  everyN: 'sync.kind_minutes',
+  custom: 'sync.kind_custom',
 }
+
+const KINDS: SpecRowKind[] = ['monthly', 'weekly', 'daily', 'everyNHours', 'everyN', 'custom']
+
+/** Weekday names, 0 = Sunday … 6 = Saturday, as the old frontend labelled them. */
+const DOW_KEY: ManageKey[] = ['sync.dow_sun', 'sync.dow_mon', 'sync.dow_tue', 'sync.dow_wed', 'sync.dow_thu', 'sync.dow_fri', 'sync.dow_sat']
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? Math.floor(n) : min))
 
 /** The stored args as form strings: a switch keeps 'true'/'false', numbers their digits, everything else its text. */
 function initialValues(fields: readonly CronJobField[], args: string): Record<string, string> {
@@ -55,7 +64,7 @@ function toArgs(fields: readonly CronJobField[], values: Record<string, string>)
 const labelOf = (f: CronJobField) => tmAny(f.label_key) || f.name
 const helpOf = (f: CronJobField) => tmAny(f.help_key)
 
-/** Create or edit a scheduled job in `/@manage/sync`; resolves true when something was saved. */
+/** Create or edit a scheduled task in `/@transfer/sync`; resolves true when something was saved. */
 export function cronJobDialog(o: { job?: CronJob; types: readonly CronJobType[] }): Promise<boolean> {
   return openModal<boolean>((done) => {
     const job = o.job
@@ -64,7 +73,11 @@ export function cronJobDialog(o: { job?: CronJob; types: readonly CronJobType[] 
     const fields = () => o.types.find((x) => x.type === type)?.fields ?? []
 
     const [name, setName] = createSignal(job?.name ?? '')
-    const [specs, setSpecs] = createSignal<string[]>(job?.cron_specs?.length ? [...job.cron_specs] : ['0 3 * * *'])
+    // The old frontend's editor: preset rows, one execution period each; the cron strings are what gets saved.
+    const [rows, setRows] = createSignal<SpecRow[]>(job?.cron_specs?.length ? job.cron_specs.map(cronToRow) : [defaultSpecRow()])
+    const specs = () => rows().map(rowToCron)
+    const [preview, setPreview] = createSignal<number | null>(null)
+    const [showRuns, setShowRuns] = createSignal(false)
     const [enabled, setEnabled] = createSignal(job?.enabled ?? true)
     const [values, setValues] = createSignal<Record<string, string>>(initialValues(fields(), job?.args ?? '{}'))
     const [error, setError] = createSignal('')
@@ -73,10 +86,16 @@ export function cronJobDialog(o: { job?: CronJob; types: readonly CronJobType[] 
     const fid = (k: string) => `${uid}-${k}`
 
     const setValue = (k: string, v: string) => setValues((prev) => ({ ...prev, [k]: v }))
-    const setSpec = (i: number, v: string) => setSpecs((prev) => prev.map((s, j) => (j === i ? v : s)))
-    const addSpec = () => setSpecs((prev) => [...prev, ''])
-    const removeSpec = (i: number) => setSpecs((prev) => prev.filter((_, j) => j !== i))
-    const addPreset = (spec: string) => setSpecs((prev) => (prev.includes(spec) ? prev : [...prev.filter((s) => s.trim()), spec]))
+    const patch = (i: number, part: Partial<SpecRow>) => {
+      setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...part } : r)))
+      setError('')
+    }
+    const addRow = () => setRows((prev) => [...prev, defaultSpecRow()])
+    const removeRow = (i: number) => {
+      setRows((prev) => prev.filter((_, j) => j !== i))
+      setPreview((p) => (p === i ? null : p))
+    }
+    const runsOf = (spec: string) => nextRunTimes([spec], new Date(), 5)
 
     const submit = async () => {
       if (busy()) return
@@ -136,18 +155,16 @@ export function cronJobDialog(o: { job?: CronJob; types: readonly CronJobType[] 
             <label for={fid('name')}>{tm('sync.name')}</label>
             <TextInput id={fid('name')} value={name()} onInput={(v) => { setName(v); setError('') }} />
           </div>
-          <Show when={o.types.length > 1}>
-            <div class="dlg-label">
-              <label for={fid('type')}>{tm('sync.type')}</label>
-              <Select
-                id={fid('type')}
-                value={type}
-                options={o.types.map((x) => ({ value: x.type, label: tmAny(x.label_key) || x.type }))}
-                onChange={() => {}}
-                disabled
-              />
-            </div>
-          </Show>
+          <div class="dlg-label">
+            <label for={fid('type')}>{tm('sync.type')}</label>
+            <Select
+              id={fid('type')}
+              value={type}
+              options={o.types.map((x) => ({ value: x.type, label: tmAny(x.label_key) || x.type }))}
+              onChange={() => {}}
+              disabled
+            />
+          </div>
         </div>
 
         <div class="dlg-label">
@@ -156,36 +173,119 @@ export function cronJobDialog(o: { job?: CronJob; types: readonly CronJobType[] 
 
         <div class="dlg-label">
           <label>{tm('sync.cron_specs')}</label>
-          <div class="mg-sync-specs">
-            <For each={specs()}>
-              {(s, i) => (
-                <div class="mg-row">
-                  <TextInput
-                    value={s}
-                    mono
-                    aria-label={tm('sync.cron_specs')}
-                    placeholder="0 3 * * *"
-                    onInput={(v) => { setSpec(i(), v); setError('') }}
+          <div class="mg-cron-table">
+            <For each={rows()}>
+              {(row, i) => (
+                <div class="mg-cron-row">
+                  <Select
+                    value={row.kind}
+                    aria-label={tm('sync.cron_kind')}
+                    options={KINDS.map((k) => ({ value: k, label: tm(KIND_KEY[k]) }))}
+                    onChange={(v) => patch(i(), { kind: v as SpecRowKind })}
                   />
-                  <Button disabled={specs().length === 1} onClick={() => removeSpec(i())}>
+                  <div class="mg-cron-fields">
+                    <Show when={row.kind === 'monthly'}>
+                      <TextInput
+                        value={String(row.day)}
+                        inputmode="numeric"
+                        aria-label={tm('sync.unit_day')}
+                        onInput={(v) => patch(i(), { day: clamp(Number(v), 1, 31) })}
+                      />
+                      <span class="mg-cron-unit">{tm('sync.unit_day')}</span>
+                    </Show>
+                    <Show when={row.kind === 'weekly'}>
+                      <Select
+                        value={String(row.weekday)}
+                        aria-label={tm('sync.unit_weekday')}
+                        options={DOW_KEY.map((k, d) => ({ value: String(d), label: tm(k) }))}
+                        onChange={(v) => patch(i(), { weekday: Number(v) })}
+                      />
+                    </Show>
+                    <Show when={row.kind === 'everyNHours' || row.kind === 'everyN'}>
+                      <TextInput
+                        value={String(row.n)}
+                        inputmode="numeric"
+                        aria-label={row.kind === 'everyN' ? tm('sync.unit_minute') : tm('sync.unit_hour')}
+                        onInput={(v) => patch(i(), { n: clamp(Number(v), 1, row.kind === 'everyN' ? 1440 : 24) })}
+                      />
+                      <span class="mg-cron-unit">{row.kind === 'everyN' ? tm('sync.unit_minute') : tm('sync.unit_hour')}</span>
+                    </Show>
+                    <Show when={row.kind === 'monthly' || row.kind === 'weekly' || row.kind === 'daily' || row.kind === 'everyNHours'}>
+                      <TextInput
+                        value={String(row.hour)}
+                        inputmode="numeric"
+                        aria-label={tm('sync.unit_hour')}
+                        onInput={(v) => patch(i(), { hour: clamp(Number(v), 0, 23) })}
+                      />
+                      <span class="mg-cron-unit">{tm('sync.unit_hour')}</span>
+                      <TextInput
+                        value={String(row.minute)}
+                        inputmode="numeric"
+                        aria-label={tm('sync.unit_minute')}
+                        onInput={(v) => patch(i(), { minute: clamp(Number(v), 0, 59) })}
+                      />
+                      <span class="mg-cron-unit">{tm('sync.unit_minute')}</span>
+                    </Show>
+                    <Show when={row.kind === 'custom'}>
+                      <TextInput
+                        value={row.expr}
+                        mono
+                        class="mg-cron-expr"
+                        aria-label={tm('sync.cron_custom')}
+                        placeholder="*/10 * * * *"
+                        onInput={(v) => patch(i(), { expr: v })}
+                      />
+                    </Show>
+                  </div>
+                  <Button
+                    aria-expanded={preview() === i()}
+                    onClick={() => setPreview((p) => (p === i() ? null : i()))}
+                  >
+                    {tm('sync.cron_preview')}
+                  </Button>
+                  <Button disabled={rows().length === 1} onClick={() => removeRow(i())}>
                     {tm('mg.delete')}
                   </Button>
+                  <Show when={preview() === i()}>
+                    <div class="mg-cron-preview">
+                      <div class="mg-cron-spec">{rowToCron(row) || '—'}</div>
+                      <Show
+                        when={runsOf(rowToCron(row)).length}
+                        fallback={<div class="mg-muted">{tm('sync.cron_no_runs')}</div>}
+                      >
+                        <For each={runsOf(rowToCron(row))}>
+                          {(time) => <div class="mg-cron-run">{formatRunTime(time)}</div>}
+                        </For>
+                      </Show>
+                    </div>
+                  </Show>
                 </div>
               )}
             </For>
           </div>
           <div class="mg-row mg-sync-spec-acts">
-            <Button icon="plus" onClick={addSpec}>
+            <Button icon="plus" onClick={addRow}>
               {tm('sync.cron_add')}
             </Button>
-            <For each={CRON_PRESETS}>
-              {(p) => (
-                <Button onClick={() => addPreset(p.spec)} title={p.spec}>
-                  {tm(PRESET_KEY[p.id])}
-                </Button>
-              )}
-            </For>
+            <Button
+              aria-expanded={showRuns()}
+              onClick={() => setShowRuns((v) => !v)}
+            >
+              {tm('sync.cron_next_runs')}
+            </Button>
           </div>
+          <Show when={showRuns()}>
+            <div class="mg-cron-preview">
+              <Show
+                when={nextRunTimes(specs(), new Date(), 5).length}
+                fallback={<div class="mg-muted">{tm('sync.cron_no_runs')}</div>}
+              >
+                <For each={nextRunTimes(specs(), new Date(), 5)}>
+                  {(time) => <div class="mg-cron-run">{formatRunTime(time)}</div>}
+                </For>
+              </Show>
+            </div>
+          </Show>
           <div class="dlg-note">{tm('sync.cron_hint')}</div>
         </div>
 

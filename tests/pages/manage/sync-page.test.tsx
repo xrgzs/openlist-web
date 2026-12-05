@@ -78,7 +78,7 @@ describe('SyncPage', () => {
     render(() => <SyncPage />)
     await waitFor(() => expect(screen.getByText('照片备份')).toBeTruthy())
     expect(screen.getByText('0 3 * * *')).toBeTruthy()
-    expect(screen.getByText('同步')).toBeTruthy()
+    expect(screen.getByText('定时同步')).toBeTruthy()
     expect(screen.getAllByText('已启用').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /立即运行/ })).toBeTruthy()
     expect(mocks.tasks).toHaveBeenCalledWith('undone')
@@ -95,10 +95,10 @@ describe('SyncPage', () => {
 
   it('opens the editor with the fields the server describes', async () => {
     render(() => <SyncPage />)
-    const open = await screen.findByRole('button', { name: /新建同步任务/ })
+    const open = await screen.findByRole('button', { name: /新建定时任务/ })
     await waitFor(() => expect(open.hasAttribute('disabled')).toBe(false))
     fireEvent.click(open)
-    expect(await screen.findByRole('dialog', { name: '新建同步任务' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: '新建定时任务' })).toBeTruthy()
     expect(screen.getAllByText(/源路径/).length).toBeGreaterThan(1)
     expect(screen.getAllByText(/目标路径/).length).toBeGreaterThan(1)
     expect(screen.getAllByText('跳过已存在的文件').length).toBeGreaterThan(0)

@@ -86,7 +86,7 @@ describe('TransferSide downloaders section', () => {
 describe('TransferSide scheduled sync', () => {
   it('keeps the scheduled jobs with the transfers: linked, and highlighted on their own page', () => {
     const { container } = render(() => <TransferSide active="all" onSync />)
-    const link = screen.getByRole('link', { name: /定时同步/ }) as HTMLAnchorElement
+    const link = screen.getByRole('link', { name: /定时任务/ }) as HTMLAnchorElement
     expect(link.getAttribute('href')).toBe('/@transfer/sync')
     expect(link.classList.contains('on')).toBe(true)
     expect(link.getAttribute('aria-current')).toBe('page')
@@ -101,6 +101,6 @@ describe('TransferSide scheduled sync', () => {
   it('hides it from non-admins', () => {
     state.admin = false
     render(() => <TransferSide active="all" />)
-    expect(screen.queryByRole('link', { name: /定时同步/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /定时任务/ })).toBeNull()
   })
 })

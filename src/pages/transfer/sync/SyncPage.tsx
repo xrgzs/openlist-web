@@ -17,7 +17,7 @@ const POLL_MS = 5000
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : '—')
 
-/** `/@transfer/sync`: the scheduled sync jobs and the tasks they have started (a transfer of its own, as in the old frontend). */
+/** `/@transfer/sync`: the scheduled tasks (sync being one type) and the runs they have started, as in the old frontend. */
 export default function SyncPage() {
   const [jobs, setJobs] = createSignal<CronJob[]>([])
   const [types, setTypes] = createSignal<CronJobType[]>([])
