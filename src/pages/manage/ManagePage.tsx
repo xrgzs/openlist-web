@@ -15,9 +15,10 @@ const MetasPage = lazyPage<Record<string, never>>(() => import('./metas/MetasPag
 const SettingsPage = lazyPage<{ group: SettingGroupSlug }>(() => import('./settings/SettingsPage'))
 const IndexesPage = lazyPage<Record<string, never>>(() => import('./indexes/IndexesPage'))
 const BackupPage = lazyPage<Record<string, never>>(() => import('./backup/BackupPage'))
+const SyncPage = lazyPage<Record<string, never>>(() => import('./sync/SyncPage'))
 const AboutPage = lazyPage<Record<string, never>>(() => import('./about/AboutPage'))
 
-const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
+const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas', 'sync'])
 
 function routeTitle(r: ManageRoute): string {
   switch (r.page) {
@@ -31,6 +32,7 @@ function routeTitle(r: ManageRoute): string {
     case 'settings': return `${tm('manage.settings')} · ${tm(SETTING_KEY[r.group])}`
     case 'indexes': return tm('manage.indexes')
     case 'backup': return tm('manage.backup')
+    case 'sync': return tm('manage.sync')
     case 'about': return tm('manage.about')
   }
 }
@@ -120,6 +122,9 @@ export default function ManagePage(props: { sub: string }) {
               </Match>
               <Match when={current().page === 'metas'}>
                 <MetasPage />
+              </Match>
+              <Match when={current().page === 'sync'}>
+                <SyncPage />
               </Match>
             </Switch>
           </div>
