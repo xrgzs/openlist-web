@@ -279,6 +279,7 @@ export const en: Record<keyof typeof zh, string> = {
   'viewer.aliyun_hint': 'Retry, choose another quality, or switch to the built-in preview.',
   'viewer.preview_by': 'Previewer',
   'viewer.preview_with': 'Preview with {name}',
+  'viewer.ext_https': 'This previewer needs an https file address: open the site over https and try again',
   'viewer.ext.onlyoffice': 'OnlyOffice',
   'viewer.ext.drawio': 'draw.io',
   'viewer.ext.excalidraw': 'Excalidraw',

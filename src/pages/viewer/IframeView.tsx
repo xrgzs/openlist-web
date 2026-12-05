@@ -22,6 +22,8 @@ export function IframeView(props: {
   title: string
   bridge?: 'onlyoffice'
   file?: { url: string; name: string }
+  /** The page is https while the file link is not: the browser would block its fetch as mixed content. */
+  insecure?: boolean
 }) {
   let frame: HTMLIFrameElement | undefined
   const [ready, setReady] = createSignal(!props.bridge)
@@ -61,17 +63,20 @@ export function IframeView(props: {
   })
 
   return (
-    <Show when={props.src} fallback={<Notice title={t('viewer.bad_frame')} />}>
-      {(s) => (
-        <div class="vw-panel">
-          <Show when={!failed()} fallback={<Notice title={t('viewer.preview_failed')} />}>
-            <iframe ref={frame} class="vw-frame" src={s()} title={props.title} allow="fullscreen" />
-          </Show>
-          <Show when={!ready()}>
-            <div class="vw-wait"><Spinner /></div>
-          </Show>
-        </div>
-      )}
+    // An https page cannot fetch an http file link: say so instead of showing the service's own failure.
+    <Show when={!props.insecure} fallback={<Notice title={t('viewer.ext_https')} />}>
+      <Show when={props.src} fallback={<Notice title={t('viewer.bad_frame')} />}>
+        {(s) => (
+          <div class="vw-panel">
+            <Show when={!failed()} fallback={<Notice title={t('viewer.preview_failed')} />}>
+              <iframe ref={frame} class="vw-frame" src={s()} title={props.title} allow="fullscreen" />
+            </Show>
+            <Show when={!ready()}>
+              <div class="vw-wait"><Spinner /></div>
+            </Show>
+          </div>
+        )}
+      </Show>
     </Show>
   )
 }
