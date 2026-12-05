@@ -45,7 +45,7 @@ export function App() {
   onMount(() => onCleanup(startTaskBadge()))
 
   createEffect(() => {
-    document.title = setting('site_title') || 'OpenList'
+    document.title = setting('site_title') || 'DogList'
   })
 
   createEffect(() => {

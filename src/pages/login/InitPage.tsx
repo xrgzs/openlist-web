@@ -14,7 +14,7 @@ import { hashPassword, interpretLogin } from './flow'
 const isCoarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 export function InitPage() {
-  const [siteTitle, setSiteTitle] = createSignal('OpenList')
+  const [siteTitle, setSiteTitle] = createSignal('DogList')
   const [username, setUsername] = createSignal('admin')
   const [password, setPassword] = createSignal('')
   const [confirm, setConfirm] = createSignal('')
@@ -54,7 +54,7 @@ export function InitPage() {
   }
 
   return (
-    <AuthCard title={t('init.title')} siteTitle={setting('site_title') || 'OpenList'}>
+    <AuthCard title={t('init.title')} siteTitle={setting('site_title') || 'DogList'}>
       <form class="auth-form" onSubmit={submit}>
         <TextInput value={siteTitle()} onInput={setSiteTitle} placeholder={t('init.site_title')} aria-label={t('init.site_title')} />
         <TextInput

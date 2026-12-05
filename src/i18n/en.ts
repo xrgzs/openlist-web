@@ -76,7 +76,7 @@ export const en: Record<keyof typeof zh, string> = {
   'login.otp_required': 'Enter your two-factor code',
   'login.passkey_unsupported': 'Passkeys are not supported in this browser',
   'login.passkey_failed': 'Passkey sign-in failed',
-  'init.title': 'Set up OpenList',
+  'init.title': 'Set up DogList',
   'init.site_title': 'Site title',
   'init.admin_username': 'Admin username',
   'init.password': 'Password',

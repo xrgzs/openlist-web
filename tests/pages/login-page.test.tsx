@@ -210,7 +210,7 @@ describe('LoginPage and InitPage language switcher', () => {
     const toggle = screen.getByRole('button', { name: '切换语言' })
     fireEvent.click(toggle)
     await waitFor(() => expect(locale()).toBe('en'))
-    expect(screen.getByRole('heading', { name: 'Set up OpenList' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Set up DogList' })).toBeTruthy()
   })
 })
 
