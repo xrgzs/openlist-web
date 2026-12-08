@@ -30,6 +30,7 @@ const VideoView = lazy(() => import('./VideoView').then((m) => ({ default: m.Vid
 const AliyunVideoView = lazy(() => import('./AliyunVideoView').then((m) => ({ default: m.AliyunVideoView })))
 const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
+const ArchiveView = lazy(() => import('./archive/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const FlyfishViewer = lazy(() => import('./FlyfishViewer').then((m) => ({ default: m.FlyfishViewer })))
 const UrlView = lazy(() => import('./UrlView').then((m) => ({ default: m.UrlView })))
@@ -80,7 +81,26 @@ export function Viewer(props: ViewerProps) {
     }),
   )
 
-  const iframes = createMemo(() => (data() ? parseIframePreviews(setting('iframe_previews'), data()!.name) : []))
+  const [archiveExts, setArchiveExts] = createSignal<readonly string[] | null>(null)
+  createEffect(() => {
+    const d = data()
+    const s = src()
+    if (!d || s.inArchive || !s.archive?.canRead() || archiveExts() !== null) return
+    if (viewKindOf(d, []) !== 'none') return
+    let cancelled = false
+    onCleanup(() => (cancelled = true))
+    void import('~/api/archive')
+      .then((m) => m.fsArchiveExtensions())
+      .then((exts) => {
+        if (!cancelled && exts !== null) setArchiveExts(exts)
+      })
+      .catch(() => {})
+  })
+
+  // Suppress third-party iframe previews when an archive password is active so plaintext `pass=` is never leaked.
+  const iframes = createMemo(() =>
+    data() && !src().archivePass ? parseIframePreviews(setting('iframe_previews'), data()!.name) : [],
+  )
   // A page the admin configured (`iframe_previews`) is what they want for that extension; the fork's own services are
   // the fallback, so a .docx nothing else can show opens in OnlyOffice instead of "no preview".
   const previews = createMemo<IframePreview[]>(() => {
@@ -100,8 +120,19 @@ export function Viewer(props: ViewerProps) {
       url: d.raw_url, durl: src().link(props.path, d), name: encodeURIComponent(d.name),
     })
   })
-  const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, previews()), !!props.edit) : null))
-  const aliyun = () => kind() === 'video' && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
+  const kind = createMemo(() =>
+    data()
+      ? openKind(
+          viewKindOf(data()!, previews(), {
+            canArchive: !!src().archive?.canRead(),
+            inArchive: !!src().inArchive,
+            archiveExts: archiveExts(),
+          }),
+          !!props.edit,
+        )
+      : null,
+  )
+  const aliyun = () => kind() === 'video' && !src().inArchive && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
   const [choice, setChoice] = createSignal<{ d: FsGetData; i: string | null } | null>(null)
   /** The preview in use: null is the built-in one, otherwise ALIYUN, OFV or the index of an `IframePreview`. */
   const pick = (): string | null => {
@@ -134,7 +165,8 @@ export function Viewer(props: ViewerProps) {
 
   let guard: LeaveGuard | null = null
   let viewKey: ((e: KeyboardEvent, typing: boolean) => boolean) | null = null
-  let viewMore: (() => MenuItem[]) | null = null
+  const [viewMore, setViewMore] = createSignal<(() => MenuItem[]) | null>(null)
+  let swipeDisabled = false
   const canLeave: LeaveGuard = () => (guard ? guard() : true)
   const leave = async () => {
     const ok = canLeave()
@@ -171,8 +203,13 @@ export function Viewer(props: ViewerProps) {
   }
   props.ref?.({ canLeave })
 
+  const isTop = () => {
+    const vws = document.querySelectorAll('.vw')
+    return !vws.length || vws[vws.length - 1] === root
+  }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.isComposing) return
+    if (!isTop() || e.isComposing) return
+    if (src().inArchive) e.stopPropagation()
     const typing = inField(e.target)
     if (viewKey?.(e, typing)) return void e.preventDefault()
     if (e.key === 'Tab') return trapTab(e, root)
@@ -188,11 +225,11 @@ export function Viewer(props: ViewerProps) {
     root.focus({ preventScroll: true })
     // A focused control that goes away (a side arrow at either end, 仍要打开, a view replaced by the next file's) leaves
     // focus on the page itself, where Esc and ← → would no longer reach the viewer: take it back.
-    const mo = new MutationObserver(() => document.activeElement === document.body && root.focus({ preventScroll: true }))
+    const mo = new MutationObserver(() => isTop() && document.activeElement === document.body && root.focus({ preventScroll: true }))
     mo.observe(root, { childList: true, subtree: true })
     onCleanup(() => mo.disconnect())
     // Phones (spec §15): a swipe to the left shows the next file, to the right the previous one.
-    onCleanup(attachSwipe(stage, (d) => void step(d === 'left' ? 1 : -1)))
+    onCleanup(attachSwipe(stage, (d) => !swipeDisabled && void step(d === 'left' ? 1 : -1)))
   })
 
   // Plain values: a view's late callbacks must never read the path of a viewer that has closed.
@@ -202,27 +239,39 @@ export function Viewer(props: ViewerProps) {
     playNext = ''
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
-      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn), iframes: previews(),
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => setViewMore(() => fn),
+      setSwipeDisabled: (v) => (swipeDisabled = v), iframes: previews(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
   }
 
   // The listing's copy is fresher than `data` after a save (size, modified).
   const info = () => src().listed(props.path) ?? data()
-  const copy = () => void copyLines([src().link(props.path, data()!)])
+  const canCopyLink = () => !src().archivePass
+  const copy = () => {
+    if (!canCopyLink()) return
+    void copyLines([src().link(props.path, data()!)])
+  }
   const download = () => saveLink(src().link(props.path, data()!), data()!.name)
-  const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+  const moreItems = (): MenuItem[] => {
     const d = data()
     const s = src()
     // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
     const dirNow = folder()
     const tabHref = frameSrc() ?? (s.href ? s.href(props.path) : hrefFor(appConfig.basePath, props.path))
-    const extraItems = viewMore?.() ?? []
-    const items: MenuItem[] = [
+    const extraItems = viewMore()?.() ?? []
+    const base: MenuItem[] = [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
-      ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
+      ...(d && narrow()
+        ? [
+            ...(canCopyLink() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }] : []),
+            { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download },
+          ]
+        : []),
       ...(d && s.details ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
-      { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(tabHref, '_blank', 'noopener') },
+      ...(s.openInTab !== false && !s.inArchive
+        ? [{ id: 'tab', label: t('act.openNewTab'), icon: 'external' as const, onSelect: () => void window.open(tabHref, '_blank', 'noopener') }]
+        : []),
       // ...and so does the choice of previewer.
       ...(narrow() && selectOpts().length > 1
         ? [{ separator: true } as const, ...selectOpts().map((o) => ({ id: `pv-${o.value}`, label: o.label, checked: picked() === o.value, radio: true, onSelect: () => void choose(o.value) }))]
@@ -230,8 +279,12 @@ export function Viewer(props: ViewerProps) {
       ...(narrow() && openWith().length
         ? [{ separator: true } as const, ...openWith().map((o, i) => ({ id: `ow-${i}`, label: o.name, icon: 'external' as const, onSelect: () => void window.open(o.href, '_blank', 'noopener') }))]
         : []),
-      ...(extraItems.length ? [{ separator: true } as const, ...extraItems] : []),
     ]
+    return extraItems.length ? [...base, ...(base.length ? [{ separator: true } as const] : []), ...extraItems] : base
+  }
+  const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+    const items = moreItems()
+    if (!items.length) return
     if (narrow()) openSheet(items, t('tool.more'), e.currentTarget)
     else openMenuFrom(e, items)
   }
@@ -252,7 +305,7 @@ export function Viewer(props: ViewerProps) {
 
   return (
     <Portal>
-      <div ref={root} class="vw" role="dialog" aria-modal="true" aria-label={t('viewer.title')} tabindex="-1" onKeyDown={onKeyDown}>
+      <div ref={root} class="vw" classList={{ 'vw-nested': !!src().inArchive }} role="dialog" aria-modal="true" aria-label={t('viewer.title')} tabindex="-1" onKeyDown={onKeyDown}>
         <div class="vw-bar">
           {/* Read out when ←/→ (or a swipe) shows another file: its name and where it is in the folder. */}
           <div class="vw-title" aria-live="polite" aria-atomic="true">
@@ -263,7 +316,9 @@ export function Viewer(props: ViewerProps) {
           </div>
           <div class="vw-acts">
             <Show when={!narrow()}>
-              <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={copy} />
+              <Show when={canCopyLink()}>
+                <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={copy} />
+              </Show>
               <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
             </Show>
             <div ref={tools} class="vw-tools" />
@@ -273,7 +328,9 @@ export function Viewer(props: ViewerProps) {
             <Show when={selectOpts().length > 1 && !narrow()}>
               <Select aria-label={t('viewer.preview_by')} value={picked()} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
-            <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
+            <Show when={moreItems().length > 0}>
+              <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
+            </Show>
           </div>
           <button type="button" class="vw-btn ico vw-x" title={t('common.close')} aria-label={t('common.close')} onClick={() => void close(false)}>
             <Icon name="close" size={16} />
@@ -317,6 +374,9 @@ export function Viewer(props: ViewerProps) {
                       </Match>
                       <Match when={kind() === 'url'}>
                         <UrlView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'archive'}>
+                        <ArchiveView ctx={ctx} />
                       </Match>
                     </Switch>
                   </Suspense>

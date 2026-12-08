@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'sol
 import { settingList } from '~/api/admin'
 import { offlineTools } from '~/api/offline'
 import type { TaskInfo, TaskType } from '~/api/task'
-import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
+import { emptySel, reduceSel, selSummary, type Sel, type SelAction } from '~/lib/selection'
 import { createSpeedTracker } from '~/lib/speed'
 import { phaseOf, TYPES_OF, type Filter } from '~/lib/task-state'
 import { ensureManageDict } from '~/pages/manage/i18n'
@@ -326,6 +326,7 @@ export default function TransferPage(props: { sub: string }) {
           >
             <TransferSelectBar
               count={sel().selected.size}
+              allSelected={selSummary(sel().selected, visKeys()).all}
               canMore={batchItems().length > 0}
               onSelectAll={() => onSelect({ t: 'all' })}
               onMore={openBatchSheet}

@@ -1,4 +1,5 @@
 import type { SelAction } from '~/lib/selection'
+import { readmeSelection } from './view'
 
 export type FileCommand = 'open' | 'up' | 'delete' | 'rename' | 'copy' | 'cut' | 'paste' | 'selectAll'
 export type FileKey = { action: SelAction } | { command: FileCommand } | { type: string } | null
@@ -9,8 +10,10 @@ export interface KeyView {
   page?: number
 }
 
-const isTextField = (t: EventTarget | null) =>
-  t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+export const isTextField = (t: EventTarget | null, allowCheck = false): boolean =>
+  t instanceof Element &&
+  !(allowCheck && (t as HTMLInputElement).type === 'checkbox') &&
+  !!t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
 
 /** The letter for Ctrl/⌘ shortcuts, falling back to the physical key on non-Latin layouts. */
 const letter = (e: KeyboardEvent) =>
@@ -64,4 +67,18 @@ export function fileKeymap(e: KeyboardEvent, view: KeyView = {}): FileKey {
     return command ? { command } : null
   }
   return !e.altKey && [...e.key].length === 1 ? { type: e.key } : null
+}
+
+const MODAL_OVERLAY = '.vw, .dlg, .drawer, [role="menu"], [role="dialog"]'
+const TEXT_AREA = '.rm-box, .ann'
+
+/**
+ * True when a window-level Ctrl/⌘+A should select all files on the page rather than letting the browser handle it.
+ * Yields to text fields, IME composition, modals/viewer/menus, and text selections or clicks inside readme/announcement.
+ */
+export function shouldHandlePageSelectAll(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || letter(e) !== 'a') return false
+  if (isTextField(e.target, true) || isTextField(document.activeElement, true)) return false
+  if ((e.target instanceof Element && e.target.closest(TEXT_AREA)) || readmeSelection(TEXT_AREA)) return false
+  return !document.querySelector(MODAL_OVERLAY)
 }

@@ -1,9 +1,16 @@
 import type { Obj } from '~/api/types'
+import { isArchivePreviewable } from '~/lib/archive-ext'
 import { TEXT_EXTS } from '~/lib/filetype'
 import { fillUrlTemplate } from '~/lib/links'
 import { extname } from '~/lib/path'
 
-export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'url' | 'iframe' | 'none'
+export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'url' | 'archive' | 'iframe' | 'none'
+
+export interface ViewKindOpts {
+  canArchive?: boolean
+  inArchive?: boolean
+  archiveExts?: readonly string[] | null
+}
 
 /** One page that can show a file: a name and its URL template, from the `iframe_previews` setting or a built-in service. */
 export interface IframePreview {
@@ -51,8 +58,12 @@ export function parseIframePreviews(json: string, filename: string): IframePrevi
   return out
 }
 
-/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, `.url` shortcuts, text and code; `.html` is text, never rendered. */
-export function viewKindOf(o: Pick<Obj, 'name' | 'type'>, iframes: readonly IframePreview[]): ViewKind {
+/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, `.url` shortcuts, text/code, and (when permitted) archives; `.html` is text, never rendered. */
+export function viewKindOf(
+  o: Pick<Obj, 'name' | 'type'>,
+  iframes: readonly IframePreview[],
+  opts?: ViewKindOpts,
+): ViewKind {
   if (o.type === 5) return 'image'
   if (o.type === 2) return 'video'
   if (o.type === 3) return 'audio'
@@ -61,6 +72,7 @@ export function viewKindOf(o: Pick<Obj, 'name' | 'type'>, iframes: readonly Ifra
   if (ext === 'pdf') return 'pdf'
   if (ext === 'url') return 'url' // a Windows internet shortcut: the old frontend showed its target, not the INI
   if (o.type === 4 || TEXT_EXTS.has(ext)) return 'text'
+  if (opts?.canArchive && !opts.inArchive && isArchivePreviewable(o.name, opts.archiveExts)) return 'archive'
   return iframes.length ? 'iframe' : 'none'
 }
 

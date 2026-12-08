@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, onMount, Match, Show, Switch } from 'solid-js'
 import { locale, t } from '~/i18n'
+import { formatSize } from '~/lib/format'
 import { resolvedTheme } from '~/state/theme'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
@@ -9,6 +10,8 @@ import { webPage } from './kind'
 import { Failed, Notice } from './parts'
 
 type Failure = 'read' | 'unsupported'
+/** Inner-archive PDFs larger than this ask before buffering into a Blob URL (prevents mobile OOM). */
+export const BIG_ARCHIVE_PDF = 24 * 1024 * 1024
 
 /**
  * A PDF, as in the old frontend: EmbedPDF paints the pages with pdfium, both fetched from a CDN at runtime (see
@@ -19,12 +22,14 @@ type Failure = 'read' | 'unsupported'
  */
 export function PdfView(props: { ctx: ViewCtx }) {
   const ctx = props.ctx
+  const [agreed, setAgreed] = createSignal(!ctx.inArchive || ctx.data.size <= BIG_ARCHIVE_PDF)
   const [src, setSrc] = createSignal<string | null>(null)
   const [failure, setFailure] = createSignal<Failure | null>(null)
   const [attempt, setAttempt] = createSignal(0)
 
   createEffect(
-    on(attempt, () => {
+    on([attempt, agreed], ([, ok]) => {
+      if (!ok) return
       const ctrl = new AbortController()
       let made = ''
       onCleanup(() => {
@@ -51,15 +56,25 @@ export function PdfView(props: { ctx: ViewCtx }) {
   )
 
   return (
-    <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
-      <Match when={failure() === 'unsupported'}>
-        <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
-      </Match>
-      <Match when={failure() === 'read'}>
-        <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
-      </Match>
-      <Match when={src()}>{(s) => <PdfFrame src={s()} ctx={ctx} />}</Match>
-    </Switch>
+    <Show
+      when={agreed()}
+      fallback={
+        <Notice title={t('viewer.big', { size: formatSize(ctx.data.size) })}>
+          <Button icon="download" onClick={() => ctx.download()}>{t('act.download')}</Button>
+          <Button variant="primary" onClick={() => setAgreed(true)}>{t('viewer.open_anyway')}</Button>
+        </Notice>
+      }
+    >
+      <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
+        <Match when={failure() === 'unsupported'}>
+          <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
+        </Match>
+        <Match when={failure() === 'read'}>
+          <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
+        </Match>
+        <Match when={src()}>{(s) => <PdfFrame src={s()} ctx={ctx} />}</Match>
+      </Switch>
+    </Show>
   )
 }
 

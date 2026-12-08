@@ -9,9 +9,10 @@ import type { Sel, SelAction } from '~/lib/selection'
 import { createTypeahead, findByPrefix } from '~/lib/typeahead'
 import { fileKeymap } from '~/pages/files/keyboard'
 import type { PackageSource } from '~/pages/files/package/PackageDialog'
-import type { FileViewApi } from '~/pages/files/view'
+import { readmeSelection, type FileViewApi } from '~/pages/files/view'
 import type { ViewerSource } from '~/pages/viewer/source'
 import { hrefFor } from '~/state/router'
+import { settingBool } from '~/state/session'
 import type { MenuItem } from '~/ui/Menu'
 import { sharePath } from './shareStore'
 
@@ -37,6 +38,15 @@ export function shareViewerSource(o: { sid: string; code: () => string; listing:
     details: false,
     paged: false,
     href: (p) => hrefFor(appConfig.basePath, sharePath(o.sid, p)),
+    archive: {
+      canRead: () => settingBool('share_archive_preview'),
+      previewByDefault: () => settingBool('share_preview_archives_by_default'),
+      canDecompress: () => false,
+      anonymous: true,
+      apiPath: (p) => sharePath(o.sid, p),
+      password: () => o.code(),
+      sharePwd: () => o.code(),
+    },
   }
 }
 
@@ -95,11 +105,16 @@ export function createShareKeys(o: {
   return (e) => {
     const k = fileKeymap(e, o.view()?.metrics())
     if (!k) return
+    const text = readmeSelection()
+    if (text && 'command' in k && (k.command === 'copy' || k.command === 'cut' || k.command === 'selectAll')) return
+    text?.removeAllRanges()
     e.preventDefault()
     if ('action' in k) {
       o.dispatch(k.action)
-      const cur = o.sel().cursor
-      if (cur) o.view()?.reveal(cur)
+      if (k.action.t !== 'all' && k.action.t !== 'clear') {
+        const cur = o.sel().cursor
+        if (cur) o.view()?.reveal(cur)
+      }
     } else if ('type' in k) {
       const hit = findByPrefix(o.order(), typeahead(k.type), o.sel().cursor)
       if (hit) {
