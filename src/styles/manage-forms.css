@@ -133,6 +133,7 @@
   padding: 12px 0; margin-top: 4px;
   background: var(--canvas); border-top: 1px solid var(--line2);
 }
+.mg-transfer-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 /* Global API token card & S3 buckets editor (Task 36, spec §13.5). */
 .mg-tok-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -262,3 +263,14 @@
   .mg-u-pgrp .check { min-height: 36px; }
   .mg-ab-links .mg-link { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 0; }
 }
+
+/* Execution-period rows of a scheduled task: the old frontend's preset table, one period per row. */
+.mg-cron-table { display: flex; flex-direction: column; gap: 8px; }
+.mg-cron-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mg-cron-fields { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.mg-cron-fields > .input { width: 64px; }
+.mg-cron-fields > .mg-cron-expr { flex: 1; width: auto; min-width: 140px; }
+.mg-cron-unit { color: var(--t2); font-size: 12px; white-space: nowrap; }
+.mg-cron-preview { flex-basis: 100%; padding: 8px 10px; border-radius: var(--radius); background: var(--head); }
+.mg-cron-spec { margin-bottom: 4px; color: var(--t1); font-family: var(--mono); font-size: 12.5px; }
+.mg-cron-run { color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }

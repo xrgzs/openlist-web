@@ -16,7 +16,8 @@ import { Icon } from '~/ui/Icon'
 import { openMenuFrom, openSheet, type MenuItem } from '~/ui/Menu'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
-import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
+import { externalPreviews } from './external'
+import { frameUrl, neighbor, openKind, parseExternalPreviews, parseIframePreviews, viewKindOf, type IframePreview } from './kind'
 import { beyond, stepBeyond, unloaded } from './paging'
 import { Failed, hintFor, InfoLine, ToolButton, Wait } from './parts'
 import { buildViewCtx, fileSource, type ViewerSource } from './source'
@@ -31,10 +32,14 @@ const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.Aud
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
 const ArchiveView = lazy(() => import('./archive/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
+const FlyfishViewer = lazy(() => import('./FlyfishViewer').then((m) => ({ default: m.FlyfishViewer })))
+const UrlView = lazy(() => import('./UrlView').then((m) => ({ default: m.UrlView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
 const BUILTIN = '-1'
-const ALIYUN = -2
+const ALIYUN = '-2'
+/** The fork's catch-all browser viewer (flyfish-file-viewer), offered for every file. */
+const OFV = '-3'
 
 export interface ViewerProps {
   path: string
@@ -96,10 +101,29 @@ export function Viewer(props: ViewerProps) {
   const iframes = createMemo(() =>
     data() && !src().archivePass ? parseIframePreviews(setting('iframe_previews'), data()!.name) : [],
   )
+  // A page the admin configured (`iframe_previews`) is what they want for that extension; the fork's own services are
+  // the fallback, so a .docx nothing else can show opens in OnlyOffice instead of "no preview".
+  const previews = createMemo<IframePreview[]>(() => {
+    const d = data()
+    if (!d) return []
+    if (iframes().length) return iframes()
+    return externalPreviews(d.name).map((s) => ({
+      name: t(s.label), template: s.url(d.raw_url, d.name), bridge: s.bridge, clientFetch: true,
+    }))
+  })
+  // The admin's `external_previews` (same JSON as `iframe_previews`): pages that open the file themselves in a new
+  // tab, the old frontend's "打开方式" menu.
+  const openWith = createMemo(() => {
+    const d = data()
+    if (!d) return []
+    return parseExternalPreviews(setting('external_previews'), d.name, {
+      url: d.raw_url, durl: src().link(props.path, d), name: encodeURIComponent(d.name),
+    })
+  })
   const kind = createMemo(() =>
     data()
       ? openKind(
-          viewKindOf(data()!, iframes(), {
+          viewKindOf(data()!, previews(), {
             canArchive: !!src().archive?.canRead(),
             inArchive: !!src().inArchive,
             archiveExts: archiveExts(),
@@ -109,14 +133,22 @@ export function Viewer(props: ViewerProps) {
       : null,
   )
   const aliyun = () => kind() === 'video' && !src().inArchive && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
-  const [choice, setChoice] = createSignal<{ d: FsGetData; i: number | null } | null>(null)
-  const pick = () => {
+  const [choice, setChoice] = createSignal<{ d: FsGetData; i: string | null } | null>(null)
+  /** The preview in use: null is the built-in one, otherwise ALIYUN, OFV or the index of an `IframePreview`. */
+  const pick = (): string | null => {
     const c = choice()
-    return c && c.d === data() ? c.i : aliyun() ? ALIYUN : kind() === 'iframe' ? 0 : null
+    if (c && c.d === data()) return c.i
+    if (aliyun()) return ALIYUN
+    return kind() === 'iframe' ? '0' : null
+  }
+  const frameIndex = () => {
+    const p = pick()
+    return p !== null && /^\d+$/.test(p) ? Number(p) : null
   }
   const frameSrc = () => {
     const d = data()
-    const f = pick() === null ? undefined : iframes()[pick()!]
+    const i = frameIndex()
+    const f = i === null ? undefined : previews()[i]
     return d && f ? frameUrl(f.template, { url: d.raw_url, durl: src().link(props.path, d), name: d.name }) : null
   }
 
@@ -167,7 +199,7 @@ export function Viewer(props: ViewerProps) {
   }
   const choose = async (v: string) => {
     const d = data()
-    if (d && (await leave())) setChoice({ d, i: v === BUILTIN ? null : Number(v) })
+    if (d && (await leave())) setChoice({ d, i: v === BUILTIN ? null : v })
   }
   props.ref?.({ canLeave })
 
@@ -208,7 +240,7 @@ export function Viewer(props: ViewerProps) {
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
       setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => setViewMore(() => fn),
-      setSwipeDisabled: (v) => (swipeDisabled = v), iframes: iframes(),
+      setSwipeDisabled: (v) => (swipeDisabled = v), iframes: previews(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
   }
@@ -244,6 +276,9 @@ export function Viewer(props: ViewerProps) {
       ...(narrow() && selectOpts().length > 1
         ? [{ separator: true } as const, ...selectOpts().map((o) => ({ id: `pv-${o.value}`, label: o.label, checked: picked() === o.value, radio: true, onSelect: () => void choose(o.value) }))]
         : []),
+      ...(narrow() && openWith().length
+        ? [{ separator: true } as const, ...openWith().map((o, i) => ({ id: `ow-${i}`, label: o.name, icon: 'external' as const, onSelect: () => void window.open(o.href, '_blank', 'noopener') }))]
+        : []),
     ]
     return extraItems.length ? [...base, ...(base.length ? [{ separator: true } as const] : []), ...extraItems] : base
   }
@@ -253,11 +288,19 @@ export function Viewer(props: ViewerProps) {
     if (narrow()) openSheet(items, t('tool.more'), e.currentTarget)
     else openMenuFrom(e, items)
   }
-  const picked = () => (pick() === null ? BUILTIN : String(pick()))
+  const openWithMenu = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+    const items: MenuItem[] = openWith().map((o, i) => ({
+      id: `ow-${i}`, label: o.name, icon: 'external', onSelect: () => void window.open(o.href, '_blank', 'noopener'),
+    }))
+    if (narrow()) openSheet(items, t('viewer.open_with'), e.currentTarget)
+    else openMenuFrom(e, items)
+  }
+  const picked = () => pick() ?? BUILTIN
   const selectOpts = () => [
-    ...(aliyun() ? [{ value: String(ALIYUN), label: t('viewer.aliyun') }] : []),
+    ...(aliyun() ? [{ value: ALIYUN, label: t('viewer.aliyun') }] : []),
     ...(kind() === 'iframe' ? [] : [{ value: BUILTIN, label: t('viewer.builtin') }]),
-    ...iframes().map((f, i) => ({ value: String(i), label: t('viewer.preview_with', { name: f.name }) })),
+    ...(kind() === 'none' || kind() === 'iframe' ? [{ value: OFV, label: t('viewer.ofv') }] : []),
+    ...previews().map((f, i) => ({ value: String(i), label: t('viewer.preview_with', { name: f.name }) })),
   ]
 
   return (
@@ -279,6 +322,9 @@ export function Viewer(props: ViewerProps) {
               <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
             </Show>
             <div ref={tools} class="vw-tools" />
+            <Show when={openWith().length > 0}>
+              <ToolButton icon="external" label={t('viewer.open_with')} text={!narrow()} menu onClick={openWithMenu} />
+            </Show>
             <Show when={selectOpts().length > 1 && !narrow()}>
               <Select aria-label={t('viewer.preview_by')} value={picked()} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
@@ -302,8 +348,11 @@ export function Viewer(props: ViewerProps) {
                       <Match when={pick() === ALIYUN}>
                         <AliyunVideoView ctx={ctx} />
                       </Match>
-                      <Match when={pick() !== null}>
-                        <IframeView src={frameSrc()} title={d.name} />
+                      <Match when={pick() === OFV}>
+                        <FlyfishViewer ctx={ctx} />
+                      </Match>
+                      <Match when={frameIndex() !== null}>
+                        <IframeView src={frameSrc()} title={d.name} bridge={previews()[frameIndex()!]?.bridge} file={{ url: d.raw_url, name: d.name }} insecure={!!previews()[frameIndex()!]?.clientFetch && !!frameSrc()?.startsWith('https://') && d.raw_url.startsWith('http://')} />
                       </Match>
                       <Match when={kind() === 'image'}>
                         <ImageView ctx={ctx} />
@@ -322,6 +371,9 @@ export function Viewer(props: ViewerProps) {
                       </Match>
                       <Match when={kind() === 'pdf'}>
                         <PdfView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'url'}>
+                        <UrlView ctx={ctx} />
                       </Match>
                       <Match when={kind() === 'archive'}>
                         <ArchiveView ctx={ctx} />

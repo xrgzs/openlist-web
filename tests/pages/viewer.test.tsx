@@ -114,12 +114,12 @@ describe('Viewer views', () => {
     const raw = encodeURIComponent('http://h/p/a/r%20x.docx?sign=sg')
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`https://v/?src=${raw}`))
     const pick = screen.getByRole('combobox', { name: '预览方式' }) as HTMLSelectElement
-    expect([...pick.options].map((x) => x.text)).toEqual(['用 Microsoft 预览', '用 Google 预览'])
+    expect([...pick.options].map((x) => x.text)).toEqual(['万能预览', '用 Microsoft 预览', '用 Google 预览'])
     fireEvent.change(pick, { target: { value: '1' } })
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`https://g/?u=${raw}&n=r%20x.docx`))
   })
 
-  it('offers the built-in view next to a custom preview, and no choice for a single custom preview', async () => {
+  it('offers the built-in view next to a custom preview, and the universal viewer for a custom one', async () => {
     settings.map.iframe_previews = '{"pdf":{"PDF.js":"https://p/?f=$e_url"},"docx":{"Microsoft":"https://v/?src=$e_url"}}'
     show('/a/b.pdf')
     const pick = (await screen.findByRole('combobox', { name: '预览方式' })) as HTMLSelectElement
@@ -127,7 +127,8 @@ describe('Viewer views', () => {
     cleanup()
     show('/a/r.docx')
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toContain('https://v/?src='))
-    expect(screen.queryByRole('combobox')).toBeNull()
+    const single = screen.getByRole('combobox', { name: '预览方式' }) as HTMLSelectElement
+    expect([...single.options].map((x) => x.text)).toEqual(['万能预览', '用 Microsoft 预览'])
   })
 
   it('shows why a file could not be loaded, with a retry', async () => {

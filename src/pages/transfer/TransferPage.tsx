@@ -5,8 +5,10 @@ import type { TaskInfo, TaskType } from '~/api/task'
 import { emptySel, reduceSel, selSummary, type Sel, type SelAction } from '~/lib/selection'
 import { createSpeedTracker } from '~/lib/speed'
 import { phaseOf, TYPES_OF, type Filter } from '~/lib/task-state'
+import { ensureManageDict } from '~/pages/manage/i18n'
 import { copyLines } from '~/pages/files/fileOps'
 import { fileKeymap } from '~/pages/files/keyboard'
+import { lazyPage } from '~/shell/LazyPage'
 import { navigate } from '~/state/router'
 import { account, isAdmin, me } from '~/state/session'
 import { pollAllowed, tasks, watchTasks } from '~/state/tasks'
@@ -25,10 +27,19 @@ import { categoryOfSub, filterCounts, groupBytes, localPhase, taskRows, visibleR
 import { allows, buildTaskMenu, confirmAndClear, confirmAndRunOp, picked, pickedRow } from './taskOps'
 import { buildTaskSheet } from './taskSheet'
 
+// The scheduled sync jobs live here since the transfers became a page of their own; their text is in the admin dict.
+const SyncPage = lazyPage<Record<string, never>>(() =>
+  import('./sync/SyncPage').then(async (m) => {
+    await ensureManageDict()
+    return m
+  }),
+)
+
 const ZERO_SPEED: SpeedInfo = { speed: 0, eta: null }
 
 export default function TransferPage(props: { sub: string }) {
   const isDownloaders = () => props.sub === 'downloaders'
+  const isSync = () => props.sub === 'sync'
   const cat = createMemo(() => categoryOfSub(props.sub))
   const types = createMemo(() => TYPES_OF[cat()])
   const [filter, setFilter] = createSignal<Filter>('all')
@@ -258,23 +269,26 @@ export default function TransferPage(props: { sub: string }) {
   return (
     <div class="tr">
       <Show when={!narrow()}>
-        <TransferSide active={cat()} onDownloaders={isDownloaders()} ready={dlReady()} values={dlValues()} />
+        <TransferSide active={cat()} onDownloaders={isDownloaders()} onSync={isSync()} ready={dlReady()} values={dlValues()} />
       </Show>
       <section class="tr-main">
         <Show when={narrow()}>
-          <TransferCatSelect active={cat()} onDownloaders={isDownloaders()} />
+          <TransferCatSelect active={cat()} onDownloaders={isDownloaders()} onSync={isSync()} />
         </Show>
-        <Show
-          when={!isDownloaders()}
-          fallback={
-            <Downloaders
-              onChanged={({ ready, values }) => {
-                setDlReady(ready)
-                setDlValues(values)
-              }}
-            />
-          }
-        >
+        <Show when={isDownloaders()}>
+          <Downloaders
+            onChanged={({ ready, values }) => {
+              setDlReady(ready)
+              setDlValues(values)
+            }}
+          />
+        </Show>
+        <Show when={isSync()}>
+          <div class="mg-wide">
+            <SyncPage />
+          </div>
+        </Show>
+        <Show when={!isDownloaders() && !isSync()}>
           <TaskToolbar
             filter={filter()}
             counts={counts()}

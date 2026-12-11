@@ -387,4 +387,43 @@ describe('StorageFormPage', () => {
     unmount()
     expect(await confirmLeave()).toBe(true)
   })
+
+  it('exports the current storage JSON and imports it back into the form', async () => {
+    history.replaceState(null, '', '/@manage/storages/3')
+    initRouter('/')
+    render(() => <StorageFormPage id={3} />)
+    await waitFor(() => expect(screen.getByLabelText(/挂载路径/)).toBeTruthy())
+
+    // Export shows the config, without the server-side id/status/modified fields
+    fireEvent.click(screen.getByRole('button', { name: '导出配置' }))
+    const exportDialog = await screen.findByRole('dialog')
+    const exported = exportDialog.querySelector('textarea') as HTMLTextAreaElement
+    const exportedJSON = JSON.parse(exported.value) as Record<string, string>
+    expect(exportedJSON['driver']).toBe('Local')
+    expect(exportedJSON['mount_path']).toBe('/本地存储')
+    expect((JSON.parse(exportedJSON['addition']!) as Record<string, string>)['root_folder_path']).toBe('/data')
+    expect(exportedJSON).not.toHaveProperty('modified')
+    fireEvent.click(exportDialog.querySelector<HTMLButtonElement>('.dlg-foot .btn.primary')!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // Import fills the matching fields and marks the form dirty
+    fireEvent.click(screen.getByRole('button', { name: '导入配置' }))
+    const importDialog = await screen.findByRole('dialog')
+    const input = importDialog.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.input(input, { target: { value: JSON.stringify({ driver: 'Local', mount_path: '/导入路径', addition: '{"root_folder_path":"/imp","password":"new"}' }) } })
+    fireEvent.click(importDialog.querySelector<HTMLButtonElement>('.dlg-foot .btn.primary')!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    expect((screen.getByLabelText(/挂载路径/) as HTMLInputElement).value).toBe('/导入路径')
+    expect((screen.getByLabelText(/根文件夹路径/) as HTMLInputElement).value).toBe('/imp')
+    expect(await screen.findByText('已导入配置，确认无误后请保存')).toBeTruthy()
+
+    // Malformed JSON keeps the dialog open and explains why
+    fireEvent.click(screen.getByRole('button', { name: '导入配置' }))
+    const badDialog = await screen.findByRole('dialog')
+    fireEvent.input(badDialog.querySelector('textarea')!, { target: { value: 'oops' } })
+    fireEvent.click(badDialog.querySelector<HTMLButtonElement>('.dlg-foot .btn.primary')!)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
 })

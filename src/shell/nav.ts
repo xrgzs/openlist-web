@@ -9,6 +9,7 @@ export const TRANSFER_SUBS: readonly string[] = [
   'copy',
   'decompress',
   'downloaders',
+  'sync',
 ]
 
 export const SETTING_GROUPS = [
@@ -85,7 +86,7 @@ export function navItems(o: { guest: boolean; admin: boolean; badge: number }): 
 
 export function transferRedirect(sub: string, who: { guest: boolean; admin: boolean }): '/@login' | '/@transfer' | null {
   if (who.guest) return '/@login'
-  if (sub === 'downloaders' && !who.admin) return '/@transfer'
+  if ((sub === 'downloaders' || sub === 'sync') && !who.admin) return '/@transfer'
   if (!TRANSFER_SUBS.includes(sub)) return '/@transfer'
   return null
 }
@@ -93,11 +94,13 @@ export function transferRedirect(sub: string, who: { guest: boolean; admin: bool
 export function manageRedirect(
   sub: string,
   who: { guest: boolean; admin: boolean; canShare: boolean },
-): '/@login' | '/@manage' | '/@manage/settings/site' | '/@transfer/downloaders' | '/@manage/indexes' | null {
+): '/@login' | '/@manage' | '/@manage/settings/site' | '/@transfer' | '/@transfer/sync' | '/@transfer/downloaders' | '/@manage/indexes' | null {
   if (who.guest) return '/@login'
   if (sub === 'settings') return who.admin ? '/@manage/settings/site' : '/@manage'
   if (sub === 'settings/offline_download') return who.admin ? '/@transfer/downloaders' : '/@manage'
   if (sub === 'settings/index') return who.admin ? '/@manage/indexes' : '/@manage'
+  // The scheduled sync jobs live with the transfers now; keep old /@manage/sync links working.
+  if (sub === 'sync') return who.admin ? '/@transfer/sync' : '/@transfer'
   const r = parseManageSub(sub)
   if (!r) return '/@manage'
   if (r.page === 'profile' || r.page === 'about') return null

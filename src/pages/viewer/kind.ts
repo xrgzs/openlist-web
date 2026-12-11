@@ -4,7 +4,7 @@ import { TEXT_EXTS } from '~/lib/filetype'
 import { fillUrlTemplate } from '~/lib/links'
 import { extname } from '~/lib/path'
 
-export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'archive' | 'iframe' | 'none'
+export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'url' | 'archive' | 'iframe' | 'none'
 
 export interface ViewKindOpts {
   canArchive?: boolean
@@ -12,10 +12,14 @@ export interface ViewKindOpts {
   archiveExts?: readonly string[] | null
 }
 
-/** One entry of the `iframe_previews` setting that applies to a file: a name and its URL template. */
+/** One page that can show a file: a name and its URL template, from the `iframe_previews` setting or a built-in service. */
 export interface IframePreview {
   name: string
   template: string
+  /** The page must be told what to open (see IframeView). */
+  bridge?: 'onlyoffice'
+  /** The page fetches the file link itself in the browser, so an http link on an https page is blocked. */
+  clientFetch?: boolean
 }
 
 const REGEX_KEY = /^\/(.*)\/([a-z]*)$/
@@ -54,7 +58,7 @@ export function parseIframePreviews(json: string, filename: string): IframePrevi
   return out
 }
 
-/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, text/code, and (when permitted) archives; `.html` is text, never rendered. */
+/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, `.url` shortcuts, text/code, and (when permitted) archives; `.html` is text, never rendered. */
 export function viewKindOf(
   o: Pick<Obj, 'name' | 'type'>,
   iframes: readonly IframePreview[],
@@ -66,6 +70,7 @@ export function viewKindOf(
   const ext = extname(o.name)
   if (ext === 'md' || ext === 'markdown') return 'markdown'
   if (ext === 'pdf') return 'pdf'
+  if (ext === 'url') return 'url' // a Windows internet shortcut: the old frontend showed its target, not the INI
   if (o.type === 4 || TEXT_EXTS.has(ext)) return 'text'
   if (opts?.canArchive && !opts.inArchive && isArchivePreviewable(o.name, opts.archiveExts)) return 'archive'
   return iframes.length ? 'iframe' : 'none'
@@ -111,4 +116,42 @@ export function webPage(src: string): boolean {
 export function nextOfType(objs: readonly Obj[], current: string, type: number): Obj | null {
   const i = objs.findIndex((o) => o.name === current)
   return i < 0 ? null : (objs.slice(i + 1).find((o) => !o.is_dir && o.type === type) ?? null)
+}
+
+/** One entry of the `external_previews` setting: a page to hand the file to, opened in a new tab. */
+export interface ExternalPreview {
+  name: string
+  href: string
+}
+
+/**
+ * The `external_previews` setting, in the same shape as `iframe_previews`
+ * (`{"doc,docx": {"Microsoft": "https://…$durl"}}`, keys being extensions or `/regex/flags`): the pages that get
+ * opened in a new tab with `filename` instead of being framed. Only http(s) targets are handed out — a `javascript:`
+ * or `data:` entry in the setting would otherwise run as this site.
+ */
+export function parseExternalPreviews(
+  json: string,
+  filename: string,
+  v: { url: string; durl: string; name: string },
+): ExternalPreview[] {
+  let rec: unknown
+  try {
+    rec = JSON.parse(json)
+  } catch {
+    return []
+  }
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return []
+  const ext = extname(filename)
+  const out: ExternalPreview[] = []
+  for (const [key, group] of Object.entries(rec)) {
+    if (!group || typeof group !== 'object' || !keyMatches(key, ext)) continue
+    for (const [name, template] of Object.entries(group)) {
+      if (typeof template !== 'string' || !template) continue
+      const src = fillUrlTemplate(template, v)
+      if (!webPage(src)) continue
+      out.push({ name, href: new URL(src, location.href).href })
+    }
+  }
+  return out
 }

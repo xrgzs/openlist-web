@@ -24,10 +24,12 @@ describe('nav & transfer route guard', () => {
   })
 
   it('guards transfer sub-routes for guests, non-admins and unknown paths', () => {
-    expect(TRANSFER_SUBS).toEqual(['', 'all', 'offline', 'upload', 'copy', 'decompress', 'downloaders'])
+    expect(TRANSFER_SUBS).toEqual(['', 'all', 'offline', 'upload', 'copy', 'decompress', 'downloaders', 'sync'])
     expect(transferRedirect('', { guest: true, admin: false })).toBe('/@login')
     expect(transferRedirect('downloaders', { guest: false, admin: false })).toBe('/@transfer')
     expect(transferRedirect('downloaders', { guest: false, admin: true })).toBeNull()
+    expect(transferRedirect('sync', { guest: false, admin: false })).toBe('/@transfer')
+    expect(transferRedirect('sync', { guest: false, admin: true })).toBeNull()
     expect(
       ['', 'all', 'offline', 'upload', 'copy', 'decompress'].map((s) =>
         transferRedirect(s, { guest: false, admin: false }),
@@ -101,12 +103,14 @@ describe('manage route parser & guard', () => {
     expect(manageRedirect('settings', admin)).toBe('/@manage/settings/site')
     expect(manageRedirect('settings/offline_download', admin)).toBe('/@transfer/downloaders')
     expect(manageRedirect('settings/index', admin)).toBe('/@manage/indexes')
+    expect(manageRedirect('sync', admin)).toBe('/@transfer/sync') // the jobs moved to the transfers
 
     // Non-admin special redirects all fall back to /@manage
     const basic = { guest: false, admin: false, canShare: false }
     expect(manageRedirect('settings', basic)).toBe('/@manage')
     expect(manageRedirect('settings/offline_download', basic)).toBe('/@manage')
     expect(manageRedirect('settings/index', basic)).toBe('/@manage')
+    expect(manageRedirect('sync', basic)).toBe('/@transfer')
 
     // Invalid or unsupported sub-paths
     for (const sub of ['storages/0', 'storages/abc', 'settings/media', 'settings/transcode', 'bogus']) {

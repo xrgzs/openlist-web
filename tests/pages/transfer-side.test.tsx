@@ -82,3 +82,25 @@ describe('TransferSide downloaders section', () => {
     expect(container.querySelectorAll('.tr-dl-item')).toHaveLength(0)
   })
 })
+
+describe('TransferSide scheduled sync', () => {
+  it('keeps the scheduled jobs with the transfers: linked, and highlighted on their own page', () => {
+    const { container } = render(() => <TransferSide active="all" onSync />)
+    const link = screen.getByRole('link', { name: /定时任务/ }) as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBe('/@transfer/sync')
+    expect(link.classList.contains('on')).toBe(true)
+    expect(link.getAttribute('aria-current')).toBe('page')
+    const all = screen.getByRole('link', { name: /全部/ })
+    expect(all.classList.contains('on')).toBe(false) // not the task list's "all" at the same time
+
+    fireEvent.click(link)
+    expect(loc().path).toBe('/@transfer/sync')
+    expect(container.textContent).toContain('管理')
+  })
+
+  it('hides it from non-admins', () => {
+    state.admin = false
+    render(() => <TransferSide active="all" />)
+    expect(screen.queryByRole('link', { name: /定时任务/ })).toBeNull()
+  })
+})

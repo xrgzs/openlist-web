@@ -1,4 +1,4 @@
-# openlist-web
+# DogList Web
 
 [![OpenList 生态文档收录](https://img.shields.io/badge/OpenList-%E7%94%9F%E6%80%81%E6%96%87%E6%A1%A3%E6%94%B6%E5%BD%95-2563eb)](https://doc.oplist.org/ecosystem)
 [![GitHub Release](https://img.shields.io/github/v/release/FlintyLemming/openlist-web)](https://github.com/FlintyLemming/openlist-web/releases)

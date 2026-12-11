@@ -1,69 +1,59 @@
-import { createEffect, createSignal, Match, on, onCleanup, Show, Switch } from 'solid-js'
-import { t } from '~/i18n'
+import { createEffect, createSignal, on, onCleanup, onMount, Match, Show, Switch } from 'solid-js'
+import { locale, t } from '~/i18n'
 import { formatSize } from '~/lib/format'
+import { resolvedTheme } from '~/state/theme'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
 import { HttpError, type ViewCtx } from './context'
+import { mountPdf, type PdfController } from './embedpdf'
 import { webPage } from './kind'
 import { Failed, Notice } from './parts'
 
-/** How long the storage's own link gets to show something in the frame. */
-export const PDF_WAIT_MS = 8000
+type Failure = 'read' | 'unsupported'
 /** Inner-archive PDFs larger than this ask before buffering into a Blob URL (prevents mobile OOM). */
 export const BIG_ARCHIVE_PDF = 24 * 1024 * 1024
 
 /**
- * A PDF in the browser's own reader (spec §9.2). OpenList sends every file as an attachment, which a frame would
- * download instead of showing, so the bytes come through `/p` and are framed as a PDF blob. When the proxy refuses
- * (403: storages that only hand out direct links), the storage's link is framed instead; if nothing has loaded after
- * 8 seconds the storage is taken not to support online preview and a download is offered. Any other failure (a 5xx,
- * the network) is said as such, with a retry: the storage link would only download the file.
+ * A PDF, as in the old frontend: EmbedPDF paints the pages with pdfium, both fetched from a CDN at runtime (see
+ * `embedpdf`). The bytes come through `/p` and are handed over as a PDF blob, so the storage's own link cannot serve
+ * the file as an attachment. When the proxy refuses (403: storages that only hand out direct links), the storage's
+ * link is given to the viewer instead — the viewer fetches it itself. Any other failure (a 5xx, the network) is said as
+ * such, with a retry: the storage link would only download the file.
  */
 export function PdfView(props: { ctx: ViewCtx }) {
   const ctx = props.ctx
   const [agreed, setAgreed] = createSignal(!ctx.inArchive || ctx.data.size <= BIG_ARCHIVE_PDF)
-  const [blob, setBlob] = createSignal<string | null>(null)
-  const [direct, setDirect] = createSignal(false)
-  const [loaded, setLoaded] = createSignal(false)
-  const [stuck, setStuck] = createSignal(false)
-  const [failed, setFailed] = createSignal(false)
+  const [src, setSrc] = createSignal<string | null>(null)
+  const [failure, setFailure] = createSignal<Failure | null>(null)
   const [attempt, setAttempt] = createSignal(0)
 
   createEffect(
     on([attempt, agreed], ([, ok]) => {
       if (!ok) return
       const ctrl = new AbortController()
-      let url = ''
+      let made = ''
       onCleanup(() => {
         ctrl.abort()
-        if (url) URL.revokeObjectURL(url)
+        if (made) URL.revokeObjectURL(made)
       })
-      setFailed(false)
+      setFailure(null)
+      setSrc(null)
       ctx.bytes(ctrl.signal).then(
         (b) => {
           if (ctrl.signal.aborted) return // closed meanwhile: an object URL made now would never be given back
-          // The type is ours, never the server's, so the frame can only ever hold a PDF.
-          url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }))
-          setBlob(url)
+          // The type is ours, never the server's, so the viewer can only ever open a PDF.
+          made = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }))
+          setSrc(made)
         },
         (e: unknown) => {
           if (ctrl.signal.aborted) return
-          if (e instanceof HttpError && e.status === 403) setDirect(true)
-          else setFailed(true)
+          if (!(e instanceof HttpError) || e.status !== 403) setFailure('read')
+          else if (ctx.data.raw_url && webPage(ctx.data.raw_url)) setSrc(ctx.data.raw_url) // the viewer fetches it itself
+          else setFailure('unsupported')
         },
       )
     }),
   )
-  // The storage's link is framed only if it is a web page (as for custom previews): no link at all, or any other kind,
-  // goes straight to the download.
-  const storageLink = ctx.data.raw_url && webPage(ctx.data.raw_url) ? ctx.data.raw_url : ''
-  createEffect(() => {
-    if (!direct()) return
-    if (!storageLink) return void setStuck(true)
-    const timer = setTimeout(() => !loaded() && setStuck(true), PDF_WAIT_MS)
-    onCleanup(() => clearTimeout(timer))
-  })
-  const src = () => blob() ?? (direct() ? storageLink || null : null)
 
   return (
     <Show
@@ -76,20 +66,59 @@ export function PdfView(props: { ctx: ViewCtx }) {
       }
     >
       <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
-        <Match when={stuck()}>
+        <Match when={failure() === 'unsupported'}>
           <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
         </Match>
-        <Match when={failed()}>
+        <Match when={failure() === 'read'}>
           <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
         </Match>
-        <Match when={src()}>
-          {(s) => (
-            <div class="vw-panel">
-              <iframe class="vw-frame" src={s()} title={ctx.data.name} onLoad={() => setLoaded(true)} />
-            </div>
-          )}
-        </Match>
+        <Match when={src()}>{(s) => <PdfFrame src={s()} ctx={ctx} />}</Match>
       </Switch>
+    </Show>
+  )
+}
+
+/** The CDN side of the view: mounted once the source is known, destroyed with the frame. */
+function PdfFrame(props: { src: string; ctx: ViewCtx }) {
+  const [error, setError] = createSignal('')
+  let host!: HTMLDivElement
+
+  onMount(() => {
+    let alive = true
+    let pdf: PdfController | null = null
+    mountPdf(host, props.src, resolvedTheme(), locale()).then(
+      (made) => {
+        if (!alive) return void made?.destroy?.() // closed while the CDN was still loading
+        pdf = made
+      },
+      (e: unknown) => {
+        if (alive) setError(e instanceof Error ? e.message : String(e))
+      },
+    )
+    onCleanup(() => {
+      alive = false
+      try {
+        pdf?.destroy?.()
+      } catch {
+        /* already gone */
+      }
+    })
+  })
+
+  return (
+    <Show
+      when={!error()}
+      fallback={
+        <Notice title={t('viewer.pdf_failed')} hint={error()}>
+          <Button variant="primary" icon="download" onClick={() => props.ctx.download()}>
+            {t('act.download')}
+          </Button>
+        </Notice>
+      }
+    >
+      <div class="vw-panel vw-pdf">
+        <div ref={host} class="vw-pdf-host" />
+      </div>
     </Show>
   )
 }

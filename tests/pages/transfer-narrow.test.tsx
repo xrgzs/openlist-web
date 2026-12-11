@@ -100,14 +100,14 @@ describe('TransferPage on a phone (< 768px)', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(r2.container.querySelector('.tr-side, .tp-side')).toBeNull()
     const sel = screen.getByRole('combobox', { name: '分类' }) as HTMLSelectElement
-    expect([...sel.options].map((o) => o.text)).toEqual(['全部', '离线下载', '上传', '复制 / 移动', '解压', '下载器设置'])
+    expect([...sel.options].map((o) => o.text)).toEqual(['全部', '离线下载', '上传', '复制 / 移动', '解压', '定时任务', '下载器设置'])
 
     const visited: string[] = []
     for (const opt of [...sel.options]) {
       fireEvent.change(sel, { target: { value: opt.value } })
       visited.push(loc().path)
     }
-    expect(visited).toEqual(['/@transfer', '/@transfer/offline', '/@transfer/upload', '/@transfer/copy', '/@transfer/decompress', '/@transfer/downloaders'])
+    expect(visited).toEqual(['/@transfer', '/@transfer/offline', '/@transfer/upload', '/@transfer/copy', '/@transfer/decompress', '/@transfer/sync', '/@transfer/downloaders'])
   })
 
   it('the table keeps 名称, 状态 and 进度 with 44px rows and minW <= 280px', async () => {

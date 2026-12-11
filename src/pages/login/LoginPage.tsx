@@ -133,7 +133,7 @@ export function LoginPage() {
   const allowAutoFocus = !isCoarsePointer()
 
   return (
-    <AuthCard title={t('login.title')} siteTitle={setting('site_title') || 'OpenList'}>
+    <AuthCard title={t('login.title')} siteTitle={setting('site_title') || 'DogList'}>
       <form class="auth-form" onSubmit={submit}>
         <TextInput
           value={username()}
