@@ -204,6 +204,7 @@ jobs:
     needs: release
     if: >-
       success() &&
+      github.repository == 'FlintyLemming/openlist-web' &&
       !(github.event_name == 'workflow_dispatch' && inputs.dry_run) &&
       needs.release.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
