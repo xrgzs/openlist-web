@@ -148,6 +148,15 @@
     font-weight: 600;
   }
 
+  .bar1 .path,
+  .bar2 .btn,
+  .drawer .ti,
+  .search-opt {
+    font-size: 14px;
+  }
+  .bar1 .search input::placeholder {
+    font-size: 14px;
+  }
   .bar2 {
     padding: 0 8px;
   }
