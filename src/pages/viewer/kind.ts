@@ -4,7 +4,15 @@ import { TEXT_EXTS } from '~/lib/filetype'
 import { fillUrlTemplate } from '~/lib/links'
 import { extname } from '~/lib/path'
 
-export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'pdf' | 'url' | 'archive' | 'iframe' | 'none'
+export type ViewKind = 'image' | 'video' | 'audio' | 'markdown' | 'text' | 'html' | 'pdf' | 'office' | 'url' | 'archive' | 'iframe' | 'none'
+
+/** Documents rendered here in the browser; the older doc and ppt still need a custom preview (an online service). */
+const OFFICE = { docx: 'word', xlsx: 'sheet', xlsm: 'sheet', xls: 'sheet', pptx: 'slides' } as const
+export type OfficeKind = (typeof OFFICE)[keyof typeof OFFICE]
+export const officeKind = (name: string): OfficeKind | null => {
+  const ext = extname(name)
+  return Object.hasOwn(OFFICE, ext) ? OFFICE[ext as keyof typeof OFFICE] : null
+}
 
 export interface ViewKindOpts {
   canArchive?: boolean
@@ -58,7 +66,7 @@ export function parseIframePreviews(json: string, filename: string): IframePrevi
   return out
 }
 
-/** Which view shows `o` (spec §9.2): media by type, then Markdown, PDF, `.url` shortcuts, text/code, and (when permitted) archives; `.html` is text, never rendered. */
+/** Which view shows `o` (spec §9.2): media by type, then Markdown, HTML, PDF, Office, `.url` shortcuts, text/code, and (when permitted) archives. */
 export function viewKindOf(
   o: Pick<Obj, 'name' | 'type'>,
   iframes: readonly IframePreview[],
@@ -69,7 +77,9 @@ export function viewKindOf(
   if (o.type === 3) return 'audio'
   const ext = extname(o.name)
   if (ext === 'md' || ext === 'markdown') return 'markdown'
+  if (ext === 'html' || ext === 'htm') return 'html'
   if (ext === 'pdf') return 'pdf'
+  if (officeKind(o.name)) return 'office'
   if (ext === 'url') return 'url' // a Windows internet shortcut: the old frontend showed its target, not the INI
   if (o.type === 4 || TEXT_EXTS.has(ext)) return 'text'
   if (opts?.canArchive && !opts.inArchive && isArchivePreviewable(o.name, opts.archiveExts)) return 'archive'

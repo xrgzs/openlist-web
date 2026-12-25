@@ -5,6 +5,7 @@ import { resolvedTheme } from '~/state/theme'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
 import { HttpError, type ViewCtx } from './context'
+import { bytesOrDirect, DirectBlocked } from './direct'
 import { mountPdf, type PdfController } from './embedpdf'
 import { webPage } from './kind'
 import { Failed, Notice } from './parts'
@@ -16,9 +17,10 @@ export const BIG_ARCHIVE_PDF = 24 * 1024 * 1024
 /**
  * A PDF, as in the old frontend: EmbedPDF paints the pages with pdfium, both fetched from a CDN at runtime (see
  * `embedpdf`). The bytes come through `/p` and are handed over as a PDF blob, so the storage's own link cannot serve
- * the file as an attachment. When the proxy refuses (403: storages that only hand out direct links), the storage's
- * link is given to the viewer instead — the viewer fetches it itself. Any other failure (a 5xx, the network) is said as
- * such, with a retry: the storage link would only download the file.
+ * the file as an attachment. When the proxy refuses (403: storages that only hand out direct links), the bytes are read
+ * from the storage's own link instead when it lets pages read it; otherwise the storage's link is given to the viewer
+ * itself. Any other failure (a 5xx, the network) is said as such, with a retry: the storage link would only download
+ * the file.
  */
 export function PdfView(props: { ctx: ViewCtx }) {
   const ctx = props.ctx
@@ -38,7 +40,7 @@ export function PdfView(props: { ctx: ViewCtx }) {
       })
       setFailure(null)
       setSrc(null)
-      ctx.bytes(ctrl.signal).then(
+      bytesOrDirect(ctx, ctrl.signal).then(
         (b) => {
           if (ctrl.signal.aborted) return // closed meanwhile: an object URL made now would never be given back
           // The type is ours, never the server's, so the viewer can only ever open a PDF.
@@ -47,9 +49,10 @@ export function PdfView(props: { ctx: ViewCtx }) {
         },
         (e: unknown) => {
           if (ctrl.signal.aborted) return
-          if (!(e instanceof HttpError) || e.status !== 403) setFailure('read')
-          else if (ctx.data.raw_url && webPage(ctx.data.raw_url)) setSrc(ctx.data.raw_url) // the viewer fetches it itself
-          else setFailure('unsupported')
+          if (e instanceof DirectBlocked || (e instanceof HttpError && e.status === 403)) {
+            if (ctx.data.raw_url && webPage(ctx.data.raw_url)) setSrc(ctx.data.raw_url) // the viewer fetches it itself
+            else setFailure('unsupported')
+          } else setFailure('read')
         },
       )
     }),

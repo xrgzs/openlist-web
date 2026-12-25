@@ -59,11 +59,12 @@ describe('externalPreviews', () => {
     }
   })
 
-  it('turns a document no built-in view can show into an iframe view', () => {
-    const docx = { name: 'a.docx', type: 0 }
-    expect(viewKindOf(docx, [])).toBe('none')
-    expect(viewKindOf(docx, previewsFor('a.docx'))).toBe('iframe')
-    // A PDF keeps its own viewer: the services are only offered in the picker.
+  it('turns a document no built-in view can show into an iframe view, while newer Office files keep their own view', () => {
+    const odt = { name: 'a.odt', type: 0 }
+    expect(viewKindOf(odt, [])).toBe('none')
+    expect(viewKindOf(odt, previewsFor('a.odt'))).toBe('iframe')
+    // A document the browser renders itself keeps its built-in view: the services are only offered in the picker.
+    expect(viewKindOf({ name: 'a.docx', type: 0 }, previewsFor('a.docx'))).toBe('office')
     expect(viewKindOf({ name: 'a.pdf', type: 0 }, previewsFor('a.pdf'))).toBe('pdf')
   })
 
